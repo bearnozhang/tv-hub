@@ -838,6 +838,15 @@
       "group": "综合-采集站"
     },
     {
+      "searchable": 1,
+      "quickSearch": 1,
+      "api": "https://aosikazy4.com/api.php/provide/vod/",
+      "key": "奥斯卡-2",
+      "type": 1,
+      "name": "[137ms|zy] 🍊奥斯卡",
+      "group": "综合-采集站"
+    },
+    {
       "key": "live068",
       "name": "[137ms|zy] 🍊番茄🪜",
       "type": 1,
@@ -1245,17 +1254,6 @@
       "group": "综合-采集站"
     },
     {
-      "key": "Inliang-029",
-      "name": "【Inliang】新浪资源(切)",
-      "type": 1,
-      "api": "http://api.xinlangapi.com/xinlangapi.php/provide/vod/",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1,
-      "playerType": 2,
-      "group": "综合-采集站"
-    },
-    {
       "key": "bfzy",
       "name": "暴风资源",
       "type": 1,
@@ -1273,13 +1271,14 @@
       "group": "综合-采集站"
     },
     {
-      "key": "site_mwek7dk983bmn",
-      "name": "火狐资源",
+      "key": "Inliang-029",
+      "name": "【Inliang】新浪资源(切)",
       "type": 1,
-      "api": "https://hhzyapi.com/api.php/provide/vod/?ac=list",
+      "api": "http://api.xinlangapi.com/xinlangapi.php/provide/vod/",
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 1,
+      "playerType": 2,
       "group": "综合-采集站"
     },
     {
@@ -1299,6 +1298,16 @@
       "quickSearch": 1,
       "searchable": 0,
       "changeable": 1,
+      "group": "综合-采集站"
+    },
+    {
+      "key": "site_mwek7dk983bmn",
+      "name": "火狐资源",
+      "type": 1,
+      "api": "https://hhzyapi.com/api.php/provide/vod/?ac=list",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
       "group": "综合-采集站"
     },
     {
@@ -1372,14 +1381,6 @@
       "group": "综合-采集站"
     },
     {
-      "key": "新浪资源",
-      "name": "新浪资源(切)",
-      "type": 1,
-      "api": "http://api.xinlangapi.com/xinlangapi.php/provide/vod/",
-      "searchable": 1,
-      "quickSearch": 1
-    },
-    {
       "key": "Inliang-020",
       "name": "【Inliang】影视 • 暴風[直连]",
       "type": 1,
@@ -1391,12 +1392,11 @@
       "group": "综合-采集站"
     },
     {
-      "key": "4d6422f0a2bc81fc9606ecc2d97208eb",
-      "name": "8-非凡",
-      "api": "http://ffzy.tv/api.php/provide/vod/",
+      "key": "jkunzy.com",
+      "name": "💕jkun(直连)",
       "type": 1,
+      "api": "https://jkunzyapi.com/api.php/provide/vod/?ac=list",
       "searchable": 1,
-      "quickSearch": 1,
       "filterable": 1,
       "group": "综合-采集站"
     },
@@ -1421,22 +1421,46 @@
       ]
     },
     {
-      "key": "jkunzy.com",
-      "name": "💕jkun(直连)",
+      "key": "Inliang-071",
+      "name": "【Inliang】🐯虎牙采集",
       "type": 1,
-      "api": "https://jkunzyapi.com/api.php/provide/vod/?ac=list",
+      "api": "https://www.huyaapi.com/api.php/provide/vod/from/hym3u8",
       "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
+      "playerType": 2,
+      "group": "综合-采集站"
+    },
+    {
+      "key": "jyzyapicom9",
+      "name": "金鹰资源",
+      "type": 1,
+      "api": "https://jyzyapi.com/provide/vod/from/jinyingm3u8",
+      "searchable": 1,
+      "quickSearch": 1,
       "filterable": 1,
       "group": "综合-采集站"
     },
     {
-      "key": "ffzy",
-      "name": "非凡影视",
+      "key": "Inliang-014",
+      "name": "【Inliang】光速资源",
       "type": 1,
-      "api": "http://ffzy5.tv/api.php/provide/vod/?ac=list",
+      "api": "https://api.guangsuapi.com/api.php/provide/vod",
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 1,
+      "playerType": 2,
+      "group": "综合-采集站"
+    },
+    {
+      "key": "Inliang-036",
+      "name": "【Inliang】最大资源",
+      "type": 1,
+      "api": "https://api.zuidapi.com/api.php/provide/vod",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
+      "playerType": 2,
       "group": "综合-采集站"
     },
     {
@@ -1448,35 +1472,6 @@
       "quickSearch": 1,
       "filterable": 1,
       "playerType": 2,
-      "group": "综合-采集站"
-    },
-    {
-      "key": "Inliang-059",
-      "name": "【Inliang】非凡",
-      "type": 1,
-      "api": "http://cj.ffzyapi.com/api.php/provide/vod",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1,
-      "playerType": 2,
-      "group": "综合-采集站"
-    },
-    {
-      "api": "http://ffzy4.tv/api.php/provide/vod/",
-      "key": "ad1116ca9a9b3057570066086c9c9698",
-      "name": "7-非凡",
-      "type": 1,
-      "group": "综合-采集站",
-      "searchable": 1
-    },
-    {
-      "key": "jyzyapicom9",
-      "name": "金鹰资源",
-      "type": 1,
-      "api": "https://jyzyapi.com/provide/vod/from/jinyingm3u8",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1,
       "group": "综合-采集站"
     },
     {
@@ -1516,32 +1511,10 @@
       ]
     },
     {
-      "key": "Inliang-134",
-      "name": "【Inliang】🍀┃非凡┃资源",
+      "key": "Inliang-082",
+      "name": "【Inliang】💖分享金鹰",
       "type": 1,
-      "api": "http://ffzy5.tv/api.php/provide/vod",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1,
-      "playerType": 2,
-      "group": "综合-采集站"
-    },
-    {
-      "key": "Inliang-071",
-      "name": "【Inliang】🐯虎牙采集",
-      "type": 1,
-      "api": "https://www.huyaapi.com/api.php/provide/vod/from/hym3u8",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1,
-      "playerType": 2,
-      "group": "综合-采集站"
-    },
-    {
-      "key": "Inliang-014",
-      "name": "【Inliang】光速资源",
-      "type": 1,
-      "api": "https://api.guangsuapi.com/api.php/provide/vod",
+      "api": "https://jyzyapi.com/provide/vod/",
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 1,
@@ -1569,12 +1542,14 @@
       ]
     },
     {
-      "key": "laosebizy.com",
-      "name": "💕老色逼(直连)",
+      "key": "s109",
+      "name": "金鹰云播·jinyingm3u8",
       "type": 1,
-      "api": "https://apilsbzy1.com/api.php/provide/vod/?ac=list",
+      "api": "http://jyzyapi.com/provide/vod/from/jinyingm3u8",
       "searchable": 1,
+      "quickSearch": 1,
       "filterable": 1,
+      "playerType": 2,
       "group": "综合-采集站"
     },
     {
@@ -1618,20 +1593,19 @@
       "group": "综合-采集站"
     },
     {
-      "key": "cdn_dzzyapi_com_provide_vod",
-      "name": "大众资源采集接口",
+      "key": "laosebizy.com",
+      "name": "💕老色逼(直连)",
       "type": 1,
-      "api": "https://cdn.dzzyapi.com/api.php/provide/vod",
+      "api": "https://apilsbzy1.com/api.php/provide/vod/?ac=list",
       "searchable": 1,
-      "quickSearch": 1,
       "filterable": 1,
       "group": "综合-采集站"
     },
     {
-      "key": "Inliang-044",
-      "name": "【Inliang】红牛资源",
+      "key": "Inliang-011",
+      "name": "【Inliang】❤光速资源",
       "type": 1,
-      "api": "https://www.hongniuzy2.com/api.php/provide/vod",
+      "api": "https://api.guangsuapi.com/api.php/provide/vod/from/gsm3u8/",
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 1,
@@ -1639,20 +1613,50 @@
       "group": "综合-采集站"
     },
     {
-      "key": "live090",
-      "name": "金鹰影视",
-      "type": 0,
-      "api": "https://jyzyapi.com/provide/vod/from/jinyingm3u8/at/xml",
+      "key": "Inliang-022",
+      "name": "【Inliang】影视 • 率率[直连]",
+      "type": 1,
+      "api": "https://suoniapi.com/api.php/provide/vod/",
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 1,
+      "playerType": 2,
       "group": "综合-采集站"
     },
     {
-      "key": "live034",
-      "name": "🍀｜天堂｜采集",
+      "key": "ikunzy-2",
+      "name": "影视 🔰 ikun[直连]",
       "type": 1,
-      "api": "https://caiji.dyttzyapi.com/api.php/provide/vod/from/dyttm3u8/at/m3u8",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
+      "api": "https://ikunzyapi.com/api.php/provide/vod?",
+      "group": "综合-采集站"
+    },
+    {
+      "api": "http://ffzy4.tv/api.php/provide/vod/",
+      "key": "ad1116ca9a9b3057570066086c9c9698",
+      "name": "7-非凡",
+      "type": 1,
+      "group": "综合-采集站",
+      "searchable": 1
+    },
+    {
+      "key": "Inliang-023",
+      "name": "【Inliang】影视 • 电影天堂",
+      "type": 1,
+      "api": "http://caiji.dyttzyapi.com/api.php/provide/vod",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
+      "playerType": 2,
+      "group": "综合-采集站"
+    },
+    {
+      "key": "live100",
+      "name": "大众资源",
+      "type": 0,
+      "api": "https://cdn.dzzyapi.com/api.php/provide/vod/at/xml",
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 1,
