@@ -1,5 +1,6 @@
 /* 网页直播播放器：分组 / 频道搜索 / hls.js 播放 / 多线路自动+手动切换。
- * 频道表 /channels.json 由 live-web/build.py 构建期生成（只含 https 线路）。 */
+ * 频道表 /channels.json 由 live-web/build.py 构建期生成：urls 是网页可播的 https 线路，
+ * ext 是 http 等原始线路（浏览器在 https 页面会拦截），只提供「复制地址 / 外部播放器打开」。 */
 (function () {
   "use strict";
   var START_TIMEOUT = 8000; // 起播超时，超时自动切下一条线路
@@ -24,8 +25,8 @@
   function init() {
     var s = data.stats || {};
     $("meta").textContent = s.channels + " 个频道 · 更新于 " + (data.generated_at || "");
-    $("note").textContent = "已隐藏 " + (s.http_lines_hidden || 0) + " 条 http 线路（浏览器在 https 页面会拦截 http 流，请用 TVBox 播放）"
-      + (s.hidden_channels ? "；其中 " + s.hidden_channels + " 个频道只有 http 线路，未列出" : "") + "。";
+    $("note").textContent = "网页可播 " + s.channels + " 个频道" + (s.upgraded_lines ? "（含 " + s.upgraded_lines + " 条 http→https 自动升级线路）" : "")
+      + (s.ext_only_channels ? "；另有 " + s.ext_only_channels + " 个频道只有 http 线路，标「外部播放」，点开可复制地址或用 TVBox / VLC 等外部播放器打开" : "") + "。";
     var gs = $("groups");
     gs.innerHTML = data.groups.map(function (g, i) {
       return '<button data-i="' + i + '">' + esc(g.name) + "<span>" + g.channels.length + "</span></button>";
@@ -46,7 +47,12 @@
     });
     $("lines").addEventListener("click", function (e) {
       var b = e.target.closest("button"); if (!b || !cur) return;
+      if (b.dataset.ext) { toggleExt(); return; }
       play(cur, +b.dataset.i, true);
+    });
+    $("ext").addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-copy]"); if (!b || !cur) return;
+      copy(cur.ext[+b.dataset.copy], b);
     });
     var saved = null;
     try { saved = JSON.parse(localStorage.getItem("live.last") || "null"); } catch (e) {}
@@ -56,7 +62,7 @@
     renderGroups(); renderChannels();
     if (saved) {
       var g = data.groups[curGroup], ch = g && g.channels.filter(function (c) { return c.name === saved.c; })[0];
-      if (ch) { cur = ch; $("nowName").textContent = ch.name; renderLines(); renderChannels(); show("点击 ▶ 继续播放「" + ch.name + "」"); video.addEventListener("play", resumeOnce); }
+      if (ch && ch.urls.length) { cur = ch; $("nowName").textContent = ch.name; renderLines(); renderChannels(); show("点击 ▶ 继续播放「" + ch.name + "」"); video.addEventListener("play", resumeOnce); }
     }
   }
   function resumeOnce() { video.removeEventListener("play", resumeOnce); if (cur && !hls && !video.src) play(cur, 0); }
@@ -72,8 +78,9 @@
       if (!q && gi !== curGroup) return;
       g.channels.forEach(function (c, ci) {
         if (q && c.name.toLowerCase().indexOf(q) < 0) return;
-        html.push('<li data-g="' + gi + '" data-c="' + ci + '"' + (c === cur ? ' class="on"' : "") + '><span class="n">' + esc(c.name) +
-          '</span><span class="c">' + c.urls.length + " 条线路" + (q ? " · " + esc(g.name) : "") + "</span></li>");
+        var cls = (c === cur ? "on " : "") + (c.urls.length ? "" : "ext-only");
+        html.push('<li data-g="' + gi + '" data-c="' + ci + '"' + (cls.trim() ? ' class="' + cls.trim() + '"' : "") + '><span class="n">' + esc(c.name) +
+          '</span><span class="c">' + (c.urls.length ? c.urls.length + " 条线路" : "外部播放") + (q ? " · " + esc(g.name) : "") + "</span></li>");
       });
     });
     $("channels").innerHTML = html.join("") || '<li class="empty">没有匹配的频道</li>';
@@ -81,10 +88,40 @@
 
   function renderLines() {
     if (!cur) { $("lines").innerHTML = ""; return; }
+    var ext = cur.ext || [];
     $("lines").innerHTML = cur.urls.map(function (u, i) {
       return '<button data-i="' + i + '" title="' + esc(host(u)) + '" class="' + (i === lineIdx ? "on " : "") + (bad[u] ? "bad" : "") + '">线路 ' + (i + 1) + "</button>";
-    }).join("") + (cur.http ? '<span class="muted http-hidden">+' + cur.http + " 条 http 已隐藏</span>" : "");
-    $("nowLine").textContent = "线路 " + (lineIdx + 1) + "/" + cur.urls.length + " · " + host(cur.urls[lineIdx] || "");
+    }).join("") + (ext.length ? '<button data-ext="1" class="ext-btn">外部播放器 ' + ext.length + "</button>" : "");
+    $("nowLine").textContent = cur.urls.length ? "线路 " + (lineIdx + 1) + "/" + cur.urls.length + " · " + host(cur.urls[lineIdx] || "") : "仅 http 线路";
+  }
+
+  // 只有 http 等浏览器不能直接播的线路：列出来，可复制、可交给外部播放器（Android 弹出播放器选择）
+  var IS_ANDROID = /Android/i.test(navigator.userAgent);
+  function safeUrl(u) { return /^(https?|rtmp|rtsp):\/\/[^\s"'<>]+$/i.test(u) ? u : ""; }
+  function intentUrl(u) {
+    var m = /^([a-z]+):\/\/(.*)$/i.exec(u); if (!m) return "";
+    return "intent://" + m[2] + "#Intent;scheme=" + m[1].toLowerCase() + ";type=video/*;end";
+  }
+  function renderExt() {
+    var ext = (cur && cur.ext) || [];
+    $("ext").innerHTML = '<p class="muted">浏览器在 https 页面会拦截 http 流。复制地址到 TVBox / VLC / PotPlayer 播放'
+      + (IS_ANDROID ? "，或点「打开」选择外部播放器" : "") + "：</p>" + ext.map(function (u, i) {
+        var s = safeUrl(u); if (!s) return "";
+        return '<div class="ext-row"><code title="' + esc(s) + '">' + esc(host(s) || s) + "</code>"
+          + '<button data-copy="' + i + '">复制</button>'
+          + (IS_ANDROID ? '<a href="' + esc(intentUrl(s)) + '" rel="noopener noreferrer">打开</a>' : "") + "</div>";
+      }).join("");
+  }
+  function toggleExt(force) {
+    var el = $("ext"), open = force === undefined ? el.classList.contains("hide") : force;
+    if (open) renderExt();
+    el.classList.toggle("hide", !open);
+  }
+  function copy(u, btn) {
+    var done = function () { btn.textContent = "已复制"; setTimeout(function () { btn.textContent = "复制"; }, 1500); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(u).then(done, function () { window.prompt("复制这个地址：", u); });
+    } else { window.prompt("复制这个地址：", u); }
   }
 
   function stop() {
@@ -97,13 +134,20 @@
     if (ch !== cur || manual) startIdx = idx; // 自动轮换从这里开始，转一圈即停
     cur = ch; lineIdx = idx;
     var url = ch.urls[idx];
-    stop(); renderLines(); renderChannels();
+    stop(); toggleExt(false); renderLines(); renderChannels();
     $("nowName").textContent = ch.name;
+    if (!url) { // 只有 http 线路：不在网页里播，直接给外部播放选项
+      document.title = ch.name + " · 直播";
+      show("「" + ch.name + "」只有 http 线路，浏览器无法在 https 页面播放。请用下方「外部播放器」。");
+      toggleExt(true); return;
+    }
     document.title = ch.name + " · 直播";
     show("正在连接 线路 " + (idx + 1) + "/" + ch.urls.length + " …");
     try { localStorage.setItem("live.last", JSON.stringify({ g: findGroup(ch), c: ch.name })); } catch (e) {}
     timer = setTimeout(function () { fail("起播超时"); }, START_TIMEOUT);
-    if (window.Hls && Hls.isSupported()) {
+    if (/\.mp4(\?|$)/i.test(url)) {
+      video.src = url; // 直链 mp4：原生播放，不走 hls.js
+    } else if (window.Hls && Hls.isSupported()) {
       hls = new Hls({ manifestLoadingTimeOut: START_TIMEOUT, manifestLoadingMaxRetry: 0, levelLoadingMaxRetry: 1, fragLoadingMaxRetry: 2, enableWorker: true, lowLatencyMode: false });
       hls.on(Hls.Events.ERROR, function (_, d) {
         if (!d.fatal) return;
@@ -134,7 +178,7 @@
       var ch = cur; setTimeout(function () { if (cur === ch) play(ch, next); }, 300);
     } else {
       stop(); renderLines();
-      show("「" + cur.name + "」所有 https 线路都无法播放（" + why + "）。可点上方线路重试，或在 TVBox 里看（含 http 线路）。");
+      show("「" + cur.name + "」所有 https 线路都无法播放（" + why + "）。可点上方线路重试" + ((cur.ext || []).length ? "，或用「外部播放器」打开 http 线路" : "，或在 TVBox 里看") + "。");
     }
   }
 

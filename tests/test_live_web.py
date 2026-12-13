@@ -37,14 +37,79 @@ class TestLiveWebBuild(unittest.TestCase):
         self.assertEqual(cctv1["urls"], ["https://a.example/1.m3u8",
                                          "https://c.example/1.m3u8?x",
                                          "https://d.example/1.m3u8"])
-        self.assertEqual(cctv1["http"], 1)
-        self.assertEqual([c["name"] for c in g["央视"]["channels"]], ["CCTV-1"])
-        self.assertEqual(d["stats"]["hidden_channels"], 1)
+        self.assertEqual(cctv1["ext"], ["http://b.example/1.m3u8"])
+        # 只有 http 线路的频道不再隐藏：列出来，urls 为空，ext 给外部播放器
+        cctv2 = g["央视"]["channels"][1]
+        self.assertEqual((cctv2["name"], cctv2["urls"], cctv2["ext"]), ("CCTV-2", [], ["http://only.http/2.m3u8"]))
+        self.assertEqual(d["stats"]["channels"], 2)
+        self.assertEqual(d["stats"]["ext_only_channels"], 1)
+        self.assertEqual(d["stats"]["total_channels"], 3)
         self.assertEqual(d["stats"]["http_lines_hidden"], 2)
         for grp in d["groups"]:
             for c in grp["channels"]:
                 for u in c["urls"]:
                     self.assertTrue(u.startswith("https://"))
+
+    def test_ext_drops_unsafe_urls(self):
+        d = B.parse_live_txt("g,#genre#\nX,http://ok.example/a.m3u8\nX,javascript:alert(1)\nX,http://bad.example/a b\"<x>\n")
+        self.assertEqual(d["groups"][0]["channels"][0]["ext"], ["http://ok.example/a.m3u8"])
+
+    def test_apply_probe_upgrades_and_orders(self):
+        d = B.parse_live_txt("\n".join([
+            "央视,#genre#",
+            "CCTV-1,https://nocors.example/1.m3u8",
+            "CCTV-1,https://dead.example/1.m3u8",
+            "CCTV-1,https://good.example/1.m3u8",
+            "CCTV-1,http://up.example/1.m3u8",
+            "CCTV-2,http://up.example/2.m3u8",
+            "CCTV-3,http://up.example/3.m3u8",
+            "CCTV-4,http://never.example/4.m3u8",
+        ]))
+        targets = set(B.probe_targets(d))
+        self.assertIn("https://up.example/1.m3u8", targets)
+        self.assertNotIn("http://up.example/1.m3u8", targets)
+        res = {"https://nocors.example/1.m3u8": "no_cors", "https://dead.example/1.m3u8": "dead",
+               "https://good.example/1.m3u8": "ok", "https://up.example/1.m3u8": "ok",
+               "https://up.example/2.m3u8": "ok", "https://up.example/3.m3u8": "dead",
+               "https://never.example/4.m3u8": "dead"}
+        B.apply_probe(d, res)
+        chs = {c["name"]: c for c in d["groups"][0]["channels"]}
+        # 测通的原生 → 测通的升级 → 未知/超时 → 无 CORS
+        self.assertEqual(chs["CCTV-1"]["urls"], ["https://good.example/1.m3u8", "https://up.example/1.m3u8",
+                                                 "https://dead.example/1.m3u8", "https://nocors.example/1.m3u8"])
+        self.assertEqual(chs["CCTV-1"]["ext"], ["http://up.example/1.m3u8"])  # http 原线路保留给外部播放器
+        self.assertEqual(chs["CCTV-2"]["urls"], ["https://up.example/2.m3u8"])
+        # 同主机已有 2 条测通、无缺 CORS：超时的那条按「待定」收进
+        self.assertEqual(chs["CCTV-3"]["urls"], ["https://up.example/3.m3u8"])
+        self.assertEqual(chs["CCTV-4"]["urls"], [])
+        self.assertEqual(d["stats"]["upgraded_lines"], 3)
+        self.assertEqual(d["stats"]["ext_only_channels"], 1)
+
+    def test_trusted_host_requires_cors(self):
+        res = {"https://h.example/1": "ok", "https://h.example/2": "ok", "https://h.example/3": "no_cors"}
+        self.assertEqual(B._trusted_hosts(res), set())
+
+    def test_probe_all_never_raises(self):
+        def boom(u):
+            if "boom" in u:
+                raise RuntimeError("x")
+            return "ok"
+        r = B.probe_all(["https://boom.example/a", "https://y.example/a", "https://y.example/a"], fn=boom, budget=5)
+        self.assertEqual(r, {"https://boom.example/a": "dead", "https://y.example/a": "ok"})
+
+    def test_build_probe_failure_is_harmless(self):
+        src = os.path.join(ROOT, "public", "live.txt")
+        if not os.path.exists(src):
+            self.skipTest("no public/live.txt")
+        with tempfile.TemporaryDirectory() as t:
+            base = B.build(src, os.path.join(t, "a"))
+            d = B.build(src, os.path.join(t, "b"), probe=True, probe_fn=lambda u: "dead", probe_budget=10)
+            self.assertEqual(d["stats"]["channels"], base["stats"]["channels"])
+            self.assertEqual(d["stats"]["upgraded_lines"], 0)
+
+    def test_workflow_builds_with_probe(self):
+        wf = open(os.path.join(ROOT, ".github", "workflows", "live-web.yml"), encoding="utf-8").read()
+        self.assertRegex(wf, r"python live-web/build.py --probe")
 
     def test_refuses_tiny_output(self):
         with tempfile.TemporaryDirectory() as t:
@@ -92,6 +157,11 @@ class TestLiveWebBuild(unittest.TestCase):
         self.assertNotRegex(html, r"<style|\sstyle=|\son[a-z]+=")
         js = open(os.path.join(st, "app.js"), encoding="utf-8").read()
         self.assertNotRegex(js, r"style=|\son[a-z]+=\\?[\"']|eval\(|new Function")
+        # 前端自己不发任何 http:// 请求、不用 data: 地址（混合内容 / CSP）
+        self.assertNotRegex(js, r"[\"']http://|data:")
+        # 外部播放链接只经过 safeUrl 白名单（http/https/rtmp/rtsp）
+        self.assertIn("function safeUrl", js)
+        self.assertRegex(js, r"var s = safeUrl\(u\); if \(!s\) return")
 
 
 def _node_major():
