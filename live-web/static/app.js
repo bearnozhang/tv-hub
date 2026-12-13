@@ -3,7 +3,7 @@
  * ext 是 http 等原始线路（浏览器在 https 页面会拦截），只提供「复制地址 / 外部播放器打开」。 */
 (function () {
   "use strict";
-  var START_TIMEOUT = 8000; // 起播超时，超时自动切下一条线路
+  var START_TIMEOUT = 20000; // 起播超时，超时自动切下一条线路
   var $ = function (id) { return document.getElementById(id); };
   var video = $("video"), overlay = $("overlay");
   var data = null, curGroup = 0, cur = null, lineIdx = 0, hls = null, timer = null, startIdx = 0;
@@ -19,7 +19,7 @@
       if (r.status === 401 || r.redirected && /\/login/.test(r.url)) { location.href = "/login"; throw new Error("auth"); }
       return r.json();
     })
-    .then(function (d) { data = d; data.groups.forEach(function(g){g.channels.forEach(function(c){ if(c.ext&&c.ext.length){c.urls=c.urls.concat(c.ext.filter(function(u){return /^https?:\/\//i.test(u);}));}});}); init(); })
+    .then(function (d) { data = d; init(); })
     .catch(function (e) { if (e.message !== "auth") show("频道表加载失败：" + e.message); });
 
   function init() {
@@ -148,11 +148,11 @@
     if (/\.mp4(\?|$)/i.test(rawUrl)) {
       video.src = url; // 直链 mp4：原生播放，不走 hls.js
     } else if (window.Hls && Hls.isSupported()) {
-      hls = new Hls({ manifestLoadingTimeOut: START_TIMEOUT, manifestLoadingMaxRetry: 0, levelLoadingMaxRetry: 1, fragLoadingMaxRetry: 2, enableWorker: true, lowLatencyMode: false });
+      hls = new Hls({ manifestLoadingTimeOut: 15000, fragLoadingTimeOut: 15000, levelLoadingTimeOut: 15000, manifestLoadingMaxRetry: 0, levelLoadingMaxRetry: 1, fragLoadingMaxRetry: 2, enableWorker: true, lowLatencyMode: false });
       hls.on(Hls.Events.ERROR, function (_, d) {
         if (!d.fatal) return;
         if (d.type === Hls.ErrorTypes.MEDIA_ERROR && hls) { hls.recoverMediaError(); return; }
-        fail(d.details || "播放错误");
+        fail((d.details || "播放错误") + (d.response && d.response.code ? " HTTP " + d.response.code : ""));
       });
       hls.loadSource(url); hls.attachMedia(video);
     } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
@@ -173,6 +173,7 @@
     clearTimeout(timer); timer = null;
     bad[cur.urls[lineIdx]] = true;
     var next = (lineIdx + 1) % cur.urls.length;
+    while (cur.urls.length > 1 && next !== startIdx && host(cur.urls[next]) === host(cur.urls[lineIdx])) next = (next + 1) % cur.urls.length;
     if (cur.urls.length > 1 && next !== startIdx) {
       show("线路 " + (lineIdx + 1) + " 失败（" + why + "），切换到线路 " + (next + 1) + " …");
       var ch = cur; setTimeout(function () { if (cur === ch) play(ch, next); }, 300);

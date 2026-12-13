@@ -277,51 +277,166 @@ async function handleLoginPost(request, env) {
 
 
 /* ---------------- 流中转 /proxy ----------------
- * 根因修复：直播源普遍无 CORS 头、校验 Referer、或只有 http，
- * 浏览器直连全灭。登录后同源中转：服务端带源站 Referer 拉取，
- * m3u8 内部地址改写回 /proxy，分片透传。仅登录会话可用，非公开代理。 */
+ * 根因：直播源无 CORS/校验 Referer/只有 http/裸IP非标端口。
+ * Workers fetch 禁止直连裸 IP（官方 known-issues），故裸 IP http 走
+ * cloudflare:sockets 原生 TCP 发 HTTP/1.1；域名走 fetch。
+ * playlist 按内容嗅探改写（.php/无扩展名也改），分片透传。仅登录可用。 */
+const PROXY_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36";
+function isIpHost(h) { return /^\d{1,3}(\.\d{1,3}){3}$/.test(h) || h.includes(":"); }
+function isPrivateHost(h) {
+  return /^(localhost|127\.|0\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(h) || h === "::1";
+}
+
+// 裸 IP socket HTTP：返回 {status, headers:Map, body:ReadableStream, finalUrl}
+async function socketHttp(t, range) {
+  const { connect } = await import("cloudflare:sockets");
+  const port = t.port ? Number(t.port) : 80;
+  const socket = connect({ hostname: t.hostname, port }, { secureTransport: "off", allowHalfOpen: false });
+  const writer = socket.writable.getWriter();
+  const path = (t.pathname || "/") + t.search;
+  const req = `GET ${path} HTTP/1.1\r\nHost: ${t.host}\r\nUser-Agent: ${PROXY_UA}\r\nReferer: ${t.origin}/\r\nAccept: */*\r\n${range ? `Range: ${range}\r\n` : ""}Connection: close\r\n\r\n`;
+  await writer.write(enc.encode(req));
+  try { await writer.close(); } catch (e) {}
+  const reader = socket.readable.getReader();
+  let buf = new Uint8Array(0);
+  const dec = new TextDecoder();
+  let headEnd = -1;
+  while (headEnd < 0) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    const nb = new Uint8Array(buf.length + value.length); nb.set(buf); nb.set(value, buf.length); buf = nb;
+    headEnd = dec.decode(buf).indexOf("\r\n\r\n");
+    if (buf.length > 65536) throw new Error("headers too large");
+  }
+  if (headEnd < 0) throw new Error("no headers");
+  const headText = dec.decode(buf.slice(0, headEnd));
+  let rest = buf.slice(headEnd + 4);
+  const lines = headText.split("\r\n");
+  const status = Number((lines[0].match(/HTTP\/\d\.\d\s+(\d+)/) || [])[1] || 502);
+  const headers = new Map();
+  for (const l of lines.slice(1)) { const i = l.indexOf(":"); if (i > 0) headers.set(l.slice(0, i).trim().toLowerCase(), l.slice(i + 1).trim()); }
+  const chunked = /chunked/i.test(headers.get("transfer-encoding") || "");
+  async function* gen() {
+    let pending = rest;
+    if (!chunked) {
+      if (pending.length) yield pending;
+      for (;;) { const { done, value } = await reader.read(); if (done) break; yield value; }
+      return;
+    }
+    // chunked 解码
+    let need = -1; // -1=读size行
+    for (;;) {
+      if (need === -1) {
+        let idx = dec.decode(pending).indexOf("\r\n");
+        while (idx < 0) {
+          const { done, value } = await reader.read(); if (done) return;
+          const nb = new Uint8Array(pending.length + value.length); nb.set(pending); nb.set(value, pending.length); pending = nb;
+          idx = dec.decode(pending).indexOf("\r\n");
+        }
+        need = parseInt(dec.decode(pending.slice(0, idx)).split(";")[0], 16);
+        pending = pending.slice(idx + 2);
+        if (!need || isNaN(need)) return;
+      }
+      while (need > 0) {
+        if (!pending.length) { const { done, value } = await reader.read(); if (done) return; pending = value; }
+        const take = Math.min(need, pending.length);
+        yield pending.slice(0, take); pending = pending.slice(take); need -= take;
+      }
+      // 吃掉 chunk 后 CRLF
+      while (pending.length < 2) { const { done, value } = await reader.read(); if (done) return; const nb = new Uint8Array(pending.length + value.length); nb.set(pending); nb.set(value, pending.length); pending = nb; }
+      pending = pending.slice(2); need = -1;
+    }
+  }
+  const it = gen();
+  const body = new ReadableStream({ async pull(c) { const { done, value } = await it.next(); if (done) c.close(); else c.enqueue(value); }, async cancel() { try { await socket.close(); } catch (e) {} } });
+  return { status, headers, body, finalUrl: t.toString() };
+}
+
+async function fetchUpstream(t, range, referer) {
+  // 裸 IP http：socket；其余 fetch（403 时换 Referer/UA 重试一档）
+  if (t.protocol === "http:" && isIpHost(t.hostname)) {
+    let r = await socketHttp(t, range);
+    let hops = 0;
+    while ([301,302,303,307,308].includes(r.status) && r.headers.get("location") && hops++ < 3) {
+      const nt = new URL(r.headers.get("location"), t);
+      if (isPrivateHost(nt.hostname)) break;
+      try { await r.body.cancel(); } catch (e) {}
+      t = nt;
+      r = (t.protocol === "http:" && isIpHost(t.hostname)) ? await socketHttp(t, range) : await fetchDomain(t, range, referer);
+      if (r.finalUrl) { /* domain path already final */ }
+    }
+    return r;
+  }
+  return fetchDomain(t, range, referer);
+}
+async function fetchDomain(t, range, referer) {
+  const attempts = [
+    { "User-Agent": PROXY_UA, "Referer": referer || (t.origin + "/") },
+    { "User-Agent": "okhttp/4.12.0" },
+  ];
+  let last;
+  for (let i = 0; i < attempts.length; i++) {
+    const resp = await fetch(t.toString(), {
+      headers: { ...attempts[i], ...(range ? { Range: range } : {}) },
+      redirect: "follow",
+      signal: AbortSignal.timeout(12000),
+    });
+    last = resp;
+    if (![401, 403].includes(resp.status) || i === attempts.length - 1) break;
+    try { await resp.body.cancel(); } catch (e) {}
+  }
+  const headers = new Map();
+  last.headers.forEach((v, k) => headers.set(k.toLowerCase(), v));
+  return { status: last.status, headers, body: last.body, finalUrl: last.url || t.toString(), resp: last };
+}
+
 async function handleProxy(request, url) {
   const target = url.searchParams.get("u") || "";
   let t;
   try { t = new URL(target); } catch (e) { return plain("Bad Request", 400); }
   if (t.protocol !== "http:" && t.protocol !== "https:") return plain("Bad Request", 400);
-  if (/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(t.hostname)) return plain("Bad Request", 400);
-  if (/(^|\.)(youtube\.com|youtube-nocookie\.com|youtu\.be|googlevideo\.com)$/i.test(t.hostname)) return plain("Bad Gateway", 502); // 大陆不可达，拒绝中转
-  let resp;
-  try {
-    resp = await fetch(t.toString(), {
-      headers: {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
-        "Referer": t.origin + "/",
-        ...(request.headers.get("Range") ? { Range: request.headers.get("Range") } : {}),
-      },
-      redirect: "follow",
-    });
-  } catch (e) { return plain("Bad Gateway", 502); }
-  const ct = (resp.headers.get("Content-Type") || "").toLowerCase();
-  const isPlaylist = ct.includes("mpegurl") || /\.m3u8(\?|$)/i.test(t.pathname + t.search);
+  if (isPrivateHost(t.hostname)) return plain("Bad Request", 400);
+  if (/(^|\.)(youtube\.com|youtube-nocookie\.com|youtu\.be|googlevideo\.com)$/i.test(t.hostname)) return plain("Bad Gateway", 502);
+  let referer = null;
+  const rParam = url.searchParams.get("r");
+  if (rParam) { try { const ru = new URL(rParam); if (/^https?:$/.test(ru.protocol)) referer = ru.origin + "/"; } catch (e) {} }
+  const segLike = /\.(ts|mp4|m4s|aac|mp3|key|jpg|png)(\?|$)/i.test(t.pathname + t.search);
+  let up;
+  try { up = await fetchUpstream(t, segLike ? request.headers.get("Range") : null, referer); }
+  catch (e) { return plain("Bad Gateway", 502); }
   const headers = new Headers();
   headers.set("Cache-Control", "no-store");
-  if (isPlaylist && resp.ok) {
-    const text = await resp.text();
-    if (!text.includes("#EXTM3U")) return plain("Bad Gateway", 502);
-    const firstSeg = text.split(/\r?\n/).map((l) => l.trim()).find((l) => l && !l.startsWith("#")) || "";
-    if (/youtube\.com\/(watch|live\/)|youtu\.be\//i.test(firstSeg)) return plain("Bad Gateway", 502); // 伪m3u8内嵌YT页面，hls必解析失败
-    const base = resp.url || t.toString();
-    const wrap = (ref) => "/proxy?u=" + encodeURIComponent(new URL(ref, base).toString());
-    const out = text.split(/\r?\n/).map((line) => {
-      const tr = line.trim();
-      if (!tr) return line;
-      if (tr.startsWith("#")) return line.replace(/URI="([^"]+)"/g, (m, uri) => 'URI="' + wrap(uri) + '"');
-      return wrap(tr);
-    }).join("\n");
-    headers.set("Content-Type", "application/vnd.apple.mpegurl");
-    return new Response(out, { status: 200, headers });
+  headers.set("X-Upstream-Status", String(up.status));
+  if (!segLike && up.status >= 200 && up.status < 300) {
+    // 疑似 playlist：读体嗅探（限 2MB），是 m3u8 才改写
+    let text;
+    try { text = await new Response(up.body).text(); } catch (e) { return plain("Bad Gateway", 502); }
+    if (text.trimStart().startsWith("#EXTM3U")) {
+      const firstSeg = text.split(/\r?\n/).map((l) => l.trim()).find((l) => l && !l.startsWith("#")) || "";
+      if (/youtube\.com\/(watch|live\/)|youtu\.be\//i.test(firstSeg)) return plain("Bad Gateway", 502);
+      const base = up.finalUrl || t.toString();
+      const wrap = (ref) => {
+        if (/^(data|blob):/i.test(ref) || ref.startsWith("/proxy?")) return ref;
+        try { return "/proxy?u=" + encodeURIComponent(new URL(ref, base).toString()) + "&r=" + encodeURIComponent(base); }
+        catch (e) { return ref; }
+      };
+      const out = text.split(/\r?\n/).map((line) => {
+        const tr = line.trim();
+        if (!tr) return line;
+        if (tr.startsWith("#")) return line.replace(/URI=(?:"([^"]+)"|'([^']+)'|([^,\s]+))/g, (m, a, b, c) => 'URI="' + wrap(a || b || c) + '"');
+        return wrap(tr);
+      }).join("\n");
+      headers.set("Content-Type", "application/vnd.apple.mpegurl");
+      return new Response(out, { status: 200, headers });
+    }
+    headers.set("Content-Type", up.headers.get("content-type") || "application/octet-stream");
+    return new Response(text, { status: up.status, headers });
   }
-  for (const h of ["Content-Type", "Content-Length", "Content-Range", "Accept-Ranges"]) {
-    const v = resp.headers.get(h); if (v) headers.set(h, v);
+  for (const h of ["content-type", "content-range", "accept-ranges"]) {
+    const v = up.headers.get(h); if (v) headers.set(h, v);
   }
-  return new Response(resp.body, { status: resp.status, headers });
+  if (!headers.get("content-type")) headers.set("Content-Type", "video/mp2t");
+  return new Response(up.body, { status: up.status, headers });
 }
 
 /* ---------------- 路由 ---------------- */

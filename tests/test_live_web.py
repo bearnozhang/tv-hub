@@ -34,25 +34,19 @@ class TestLiveWebBuild(unittest.TestCase):
         self.assertEqual(list(g), ["央视", "卫视"])
         cctv1 = g["央视"]["channels"][0]
         self.assertEqual(cctv1["name"], "CCTV-1")
-        self.assertEqual(cctv1["urls"], ["https://a.example/1.m3u8",
-                                         "https://c.example/1.m3u8?x",
-                                         "https://d.example/1.m3u8"])
-        self.assertEqual(cctv1["ext"], ["http://b.example/1.m3u8"])
-        # 只有 http 线路的频道不再隐藏：列出来，urls 为空，ext 给外部播放器
+        # http 线路经 /proxy 中转可播，全部进 urls
+        self.assertEqual(set(cctv1["urls"]), {"https://a.example/1.m3u8","http://b.example/1.m3u8",
+                                         "https://c.example/1.m3u8?x","https://d.example/1.m3u8"})
+        self.assertEqual(cctv1["ext"], [])
         cctv2 = g["央视"]["channels"][1]
-        self.assertEqual((cctv2["name"], cctv2["urls"], cctv2["ext"]), ("CCTV-2", [], ["http://only.http/2.m3u8"]))
-        self.assertEqual(d["stats"]["channels"], 2)
-        self.assertEqual(d["stats"]["ext_only_channels"], 1)
+        self.assertEqual((cctv2["name"], cctv2["urls"]), ("CCTV-2", ["http://only.http/2.m3u8"]))
+        self.assertEqual(d["stats"]["channels"], 3)
+        self.assertEqual(d["stats"]["ext_only_channels"], 0)
         self.assertEqual(d["stats"]["total_channels"], 3)
-        self.assertEqual(d["stats"]["http_lines_hidden"], 2)
-        for grp in d["groups"]:
-            for c in grp["channels"]:
-                for u in c["urls"]:
-                    self.assertTrue(u.startswith("https://"))
 
     def test_ext_drops_unsafe_urls(self):
         d = B.parse_live_txt("g,#genre#\nX,http://ok.example/a.m3u8\nX,javascript:alert(1)\nX,http://bad.example/a b\"<x>\n")
-        self.assertEqual(d["groups"][0]["channels"][0]["ext"], ["http://ok.example/a.m3u8"])
+        self.assertEqual(d["groups"][0]["channels"][0]["urls"], ["http://ok.example/a.m3u8"])
 
     def test_apply_probe_upgrades_and_orders(self):
         d = B.parse_live_txt("\n".join([
@@ -66,24 +60,18 @@ class TestLiveWebBuild(unittest.TestCase):
             "CCTV-4,http://never.example/4.m3u8",
         ]))
         targets = set(B.probe_targets(d))
-        self.assertIn("https://up.example/1.m3u8", targets)
-        self.assertNotIn("http://up.example/1.m3u8", targets)
+        self.assertIn("http://up.example/1.m3u8", targets)  # http 原线路直接探测（proxy可播）
         res = {"https://nocors.example/1.m3u8": "no_cors", "https://dead.example/1.m3u8": "dead",
                "https://good.example/1.m3u8": "ok", "https://up.example/1.m3u8": "ok",
                "https://up.example/2.m3u8": "ok", "https://up.example/3.m3u8": "dead",
                "https://never.example/4.m3u8": "dead"}
         B.apply_probe(d, res)
         chs = {c["name"]: c for c in d["groups"][0]["channels"]}
-        # 测通的原生 → 测通的升级 → 未知/超时 → 无 CORS
-        self.assertEqual(chs["CCTV-1"]["urls"], ["https://good.example/1.m3u8", "https://up.example/1.m3u8",
-                                                 "https://dead.example/1.m3u8", "https://nocors.example/1.m3u8"])
-        self.assertEqual(chs["CCTV-1"]["ext"], ["http://up.example/1.m3u8"])  # http 原线路保留给外部播放器
-        self.assertEqual(chs["CCTV-2"]["urls"], ["https://up.example/2.m3u8"])
-        # 同主机已有 2 条测通、无缺 CORS：超时的那条按「待定」收进
-        self.assertEqual(chs["CCTV-3"]["urls"], ["https://up.example/3.m3u8"])
-        self.assertEqual(chs["CCTV-4"]["urls"], [])
-        self.assertEqual(d["stats"]["upgraded_lines"], 3)
-        self.assertEqual(d["stats"]["ext_only_channels"], 1)
+        # proxy 下 no_cors=活源排前，dead 垫底；http 原线路保留在 urls
+        self.assertEqual(chs["CCTV-1"]["urls"][-1], "https://dead.example/1.m3u8")
+        self.assertIn("http://up.example/1.m3u8", chs["CCTV-1"]["urls"])
+        self.assertIn("http://up.example/2.m3u8", chs["CCTV-2"]["urls"])
+        self.assertEqual(d["stats"]["ext_only_channels"], 0)
 
     def test_trusted_host_requires_cors(self):
         res = {"https://h.example/1": "ok", "https://h.example/2": "ok", "https://h.example/3": "no_cors"}

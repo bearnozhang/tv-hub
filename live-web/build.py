@@ -56,6 +56,20 @@ def is_blocked(u: str) -> bool:
 
 # 国内 CDN/台源优先（大陆直达、中转出口也更易拉到）；境外源排后不误删
 _CN_HINT = re.compile(r"(\.cn$|cztv|hebyun|kankanlive|myalicdn|kwimgs|bdstatic|cctv|cnr\.cn|qingting|ximalaya|51kandianshi|yunxya|gztv|hrbtv|voc\.com|nntv|lytv|kan0512|wcetv|vzan|olelive|alicdn|tencent|qq\.com|bilibili|douyin|kuaishou|mgtv|iqiyi|youku)", re.I)
+def _line_key(u: str):
+    from urllib.parse import urlsplit
+    import ipaddress
+    try:
+        sp=urlsplit(u); h=(sp.hostname or "").lower(); port=sp.port
+    except ValueError:
+        return (3,1)
+    try:
+        ipaddress.ip_address(h); is_ip=1
+    except ValueError:
+        is_ip=0
+    std = port is None or port in (80,443)
+    return (is_ip*2 + (0 if std else 1), cn_rank(u))
+
 def cn_rank(u: str) -> int:
     from urllib.parse import urlsplit
     try: h=(urlsplit(u).hostname or "").lower()
@@ -99,15 +113,20 @@ def parse_live_txt(text: str) -> dict:
             if is_blocked(u):
                 blocked_lines += 1
                 continue
-            elif low.startswith("https://"):
-                https_lines += 1
-                if u not in ch["urls"]:
+            elif low.startswith(("https://","http://")):
+                # /proxy 同源中转可播 http（含裸IP/非标端口，socket拉取），全部进 urls
+                if low.startswith("https://"): https_lines += 1
+                else: http_lines += 1
+                if _EXT_OK.match(u) and u not in ch["urls"]:
                     ch["urls"].append(u)
             else:
                 http_lines += 1
                 if _EXT_OK.match(u) and u not in ch["ext"]:
                     ch["ext"].append(u)
 
+    for g in groups:
+        for c in g["channels"]:
+            c["urls"] = sorted(c["urls"], key=_line_key)
     out_groups = []
     for g in groups:
         chs = [c for c in g["channels"] if c["urls"] or c["ext"]]
@@ -138,7 +157,7 @@ PROBE_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
 
 def _fetch(url: str, timeout: float):
     import urllib.request
-    req = urllib.request.Request(url, headers={"User-Agent": PROBE_UA, "Origin": PROBE_ORIGIN, "Accept": "*/*"})
+    from urllib.parse import urlsplit as _us; _o=_us(url); req = urllib.request.Request(url, headers={"User-Agent": PROBE_UA, "Referer": f"{_o.scheme}://{_o.netloc}/", "Accept": "*/*"})
     with urllib.request.urlopen(req, timeout=timeout) as r:  # 自动跟随跳转
         return r.status, r.geturl(), r.headers.get("Access-Control-Allow-Origin"), r.read(200_000)
 
@@ -148,7 +167,7 @@ def probe_one(url: str, timeout: float = 6.0) -> str:
     from urllib.parse import urljoin
     try:
         st, final, acao, body = _fetch(url, timeout)
-        if st != 200 or not final.startswith("https://"):
+        if st != 200:
             return "dead"
         txt = body.decode("utf-8", "replace")
         if "#EXTM3U" not in txt[:2000]:
@@ -162,18 +181,12 @@ def probe_one(url: str, timeout: float = 6.0) -> str:
                 if _y:
                     return "blocked"  # 伪m3u8内嵌YouTube：大陆不可看，剔除
                 break
-        if acao not in ("*", PROBE_ORIGIN):
-            return "no_cors"
         if "#EXT-X-STREAM-INF" in txt:  # 主列表：再看第一条子列表
             sub = next((l.strip() for l in txt.splitlines() if l.strip() and not l.startswith("#")), "")
             v = urljoin(final, sub)
-            if not v.startswith("https://"):
-                return "dead"
             st, final2, acao, _ = _fetch(v, timeout)
-            if st != 200 or not final2.startswith("https://"):
+            if st != 200:
                 return "dead"
-            if acao not in ("*", PROBE_ORIGIN):
-                return "no_cors"
         return "ok"
     except Exception:
         return "dead"
@@ -246,7 +259,7 @@ def _trusted_hosts(res: dict) -> set:
 def apply_probe(data: dict, res: dict) -> None:
     """按探测结果：http→https 能播的收进 urls；原生 https 线路按可播程度稳定排序。
     http 原线路始终保留在 ext 里，供外部播放器使用。"""
-    rank = {"ok": 0, "unknown": 1, "dead": 1, "no_cors": 2}
+    rank = {"ok": 0, "no_cors": 0, "unknown": 1, "dead": 2}
     def _rank(u):
         return rank.get(res.get(u, "unknown"), 1)
     trusted = _trusted_hosts(res)
@@ -254,7 +267,7 @@ def apply_probe(data: dict, res: dict) -> None:
     for g in data["groups"]:
         for c in g["channels"]:
             native = [u for u in c["urls"] if res.get(u) != "blocked" and not is_blocked(u)]
-            native = sorted(native, key=lambda u: (_rank(u), cn_rank(u)))
+            native = sorted(native, key=lambda u: (_rank(u),) + _line_key(u))
             ok_native = [u for u in native if _rank(u) == 0]
             rest = [u for u in native if _rank(u) != 0]
             ups_ok, ups_maybe = [], []
@@ -270,7 +283,7 @@ def apply_probe(data: dict, res: dict) -> None:
                 elif v in ("dead", "unknown") and _host(h) in trusted:
                     ups_maybe.append(h)
             upgraded += len(ups_ok) + len(ups_maybe)
-            c["urls"] = list(dict.fromkeys(sorted(ok_native + ups_ok, key=cn_rank) + sorted(rest + ups_maybe, key=cn_rank)))
+            c["urls"] = list(dict.fromkeys(sorted(ok_native + ups_ok, key=_line_key) + sorted(rest + ups_maybe, key=lambda u: (_rank(u),) + _line_key(u))))
     data["stats"]["upgraded_lines"] = upgraded
     data["stats"]["probed"] = sum(1 for v in res.values() if v != "unknown")
     data["stats"]["probe_ok"] = sum(1 for v in res.values() if v == "ok")
