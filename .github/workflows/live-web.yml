@@ -51,6 +51,11 @@ jobs:
         with:
           node-version: "22"
 
+      - name: 测试（构建 + 登录中间件/安全头）
+        run: |
+          python -m unittest discover -s tests -p "test_live_web.py" -v
+          node --test tests/live_web_middleware.test.mjs
+
       - name: 构建网页站（live.txt → channels.json）
         run: python live-web/build.py
 

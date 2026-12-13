@@ -83,7 +83,7 @@
     if (!cur) { $("lines").innerHTML = ""; return; }
     $("lines").innerHTML = cur.urls.map(function (u, i) {
       return '<button data-i="' + i + '" title="' + esc(host(u)) + '" class="' + (i === lineIdx ? "on " : "") + (bad[u] ? "bad" : "") + '">线路 ' + (i + 1) + "</button>";
-    }).join("") + (cur.http ? '<span class="muted" style="align-self:center">+' + cur.http + " 条 http 已隐藏</span>" : "");
+    }).join("") + (cur.http ? '<span class="muted http-hidden">+' + cur.http + " 条 http 已隐藏</span>" : "");
     $("nowLine").textContent = "线路 " + (lineIdx + 1) + "/" + cur.urls.length + " · " + host(cur.urls[lineIdx] || "");
   }
 

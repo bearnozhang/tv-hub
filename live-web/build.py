@@ -103,6 +103,25 @@ def parse_live_txt(text: str) -> dict:
     }
 
 
+_SRCMAP = re.compile(r"^\s*//[#@]\s*sourceMappingURL=.*$", re.M)
+
+
+def strip_source_maps(out: str) -> None:
+    """删掉产物里的 sourceMappingURL 注释和 .map 文件，不对外暴露源码映射。"""
+    for dp, _, fs in os.walk(out):
+        for fn in fs:
+            fp = os.path.join(dp, fn)
+            if fn.endswith(".map"):
+                os.remove(fp)
+            elif fn.endswith((".js", ".css")):
+                with open(fp, encoding="utf-8") as f:
+                    txt = f.read()
+                new = _SRCMAP.sub("", txt)
+                if new != txt:
+                    with open(fp, "w", encoding="utf-8") as f:
+                        f.write(new)
+
+
 def build(src: str, out: str) -> dict:
     with open(src, encoding="utf-8-sig") as f:
         data = parse_live_txt(f.read())
@@ -113,6 +132,7 @@ def build(src: str, out: str) -> dict:
     if os.path.isdir(out):
         shutil.rmtree(out)
     shutil.copytree(os.path.join(HERE, "static"), out)
+    strip_source_maps(out)
     with open(os.path.join(out, "channels.json"), "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
     return data
