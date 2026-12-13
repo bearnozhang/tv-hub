@@ -48,8 +48,13 @@ def youtube_id(u: str):
 
 # 中国网络不可达/登录墙：YouTube 系一律剔除，绝不嵌入（大陆看不了，专家组定案）
 _BLOCKED_HOST = re.compile(r"(^|\.)(youtube\.com|youtube-nocookie\.com|youtu\.be|googlevideo\.com)$", re.I)
+_WRONG_CHANNEL = {
+    # 上游标 CCTV-1 实为湖南台源（voc 湖南广电），错台剔除；正确源见 extra.json 置顶
+    "https://liveplay-srs.voc.com.cn/hls/tv/134_180adf.m3u8",
+}
 def is_blocked(u: str) -> bool:
     from urllib.parse import urlsplit
+    if u in _WRONG_CHANNEL: return True
     try: h=(urlsplit(u).hostname or "").lower()
     except ValueError: return True
     return bool(_BLOCKED_HOST.search(h)) or youtube_id(u) is not None or "raw.githubusercontent.com/chisheng9/" in u.lower()  # 已实测整仓伪m3u8内嵌YT

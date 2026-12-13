@@ -83,6 +83,19 @@ class TestLiveWebBuild(unittest.TestCase):
         finally:
             B._PINNED.clear()
 
+    def test_cctv1_wrong_channel_dropped_and_us_sources(self):
+        # CCTV-1 线路1错台(voc湖南源)剔除，extra 正确源置顶；NASA死源换美国源
+        d = B.build(os.path.join(ROOT, "public", "live.txt"),
+                    os.path.join(tempfile.mkdtemp(), "dist"))
+        chs = {c["name"]: c for g in d["groups"] for c in g["channels"]}
+        self.assertNotIn("https://liveplay-srs.voc.com.cn/hls/tv/134_180adf.m3u8",
+                         chs["CCTV-1"]["urls"])
+        self.assertEqual(chs["CCTV-1"]["urls"][0],
+                         "http://204.12.221.218:8181/3m1080p/cctv1.m3u8")
+        self.assertNotIn("NASA TV", chs)
+        self.assertIn("ABC News Live 美国", chs)
+        self.assertIn("Fox Weather 美国", chs)
+
     def test_trusted_host_requires_cors(self):
         res = {"https://h.example/1": "ok", "https://h.example/2": "ok", "https://h.example/3": "no_cors"}
         self.assertEqual(B._trusted_hosts(res), set())
