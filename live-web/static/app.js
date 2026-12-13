@@ -6,7 +6,7 @@
   var START_TIMEOUT = 20000; // 起播超时，超时自动切下一条线路
   var $ = function (id) { return document.getElementById(id); };
   var video = $("video"), overlay = $("overlay");
-  var data = null, curGroup = 0, cur = null, lineIdx = 0, hls = null, timer = null, startIdx = 0;
+  var data = null, curGroup = 0, curRegion = "中国", cur = null, lineIdx = 0, hls = null, timer = null, startIdx = 0;
   var bad = {}; // url -> true（本次会话里失败过的线路）
 
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
@@ -27,10 +27,16 @@
     $("meta").textContent = s.channels + " 个频道 · 更新于 " + (data.generated_at || "");
     $("note").textContent = "网页可播 " + s.channels + " 个频道" + (s.upgraded_lines ? "（含 " + s.upgraded_lines + " 条 http→https 自动升级线路）" : "")
       + (s.ext_only_channels ? "；另有 " + s.ext_only_channels + " 个频道只有 http 线路，标「外部播放」，点开可复制地址或用 TVBox / VLC 等外部播放器打开" : "") + "。";
-    var gs = $("groups");
-    gs.innerHTML = data.groups.map(function (g, i) {
-      return '<button data-i="' + i + '">' + esc(g.name) + "<span>" + g.channels.length + "</span></button>";
+    var regions = [];
+    data.groups.forEach(function(g){ var r=g.region||"中国"; if(regions.indexOf(r)<0) regions.push(r); });
+    $("regions").innerHTML = regions.map(function(r){
+      var n=data.groups.filter(function(g){return (g.region||"中国")===r;}).reduce(function(a,g){return a+g.channels.length;},0);
+      return '<button data-r="'+esc(r)+'">'+esc(r)+"<span>"+n+"</span></button>";
     }).join("");
+    $("regions").addEventListener("click",function(e){ var b=e.target.closest("button"); if(!b) return;
+      curRegion=b.dataset.r; var i=data.groups.findIndex(function(g){return (g.region||"中国")===curRegion;});
+      if(i>=0) curGroup=i; $("q").value=""; renderGroups(); renderChannels(); });
+    renderGroupButtons();
     gs.addEventListener("click", function (e) {
       var b = e.target.closest("button"); if (!b) return;
       curGroup = +b.dataset.i; $("q").value = ""; renderGroups(); renderChannels();
@@ -67,7 +73,16 @@
   }
   function resumeOnce() { video.removeEventListener("play", resumeOnce); if (cur && !hls && !video.src) play(cur, 0); }
 
+  function renderGroupButtons() {
+    $("groups").innerHTML = data.groups.map(function (g, i) {
+      if ((g.region||"中国") !== curRegion) return "";
+      return '<button data-i="' + i + '">' + esc(g.name) + "<span>" + g.channels.length + "</span></button>";
+    }).join("");
+  }
   function renderGroups() {
+    if (data.groups[curGroup]) curRegion = data.groups[curGroup].region || "中国";
+    [].forEach.call($("regions").children, function(b){ b.classList.toggle("on", b.dataset.r===curRegion); });
+    renderGroupButtons();
     [].forEach.call($("groups").children, function (b, i) { b.classList.toggle("on", i === curGroup); });
     $("title").textContent = data.groups[curGroup] ? data.groups[curGroup].name : "直播";
   }

@@ -340,6 +340,12 @@ def build(src: str, out: str, probe: bool = False, probe_fn=None, probe_budget: 
                     if u not in _PINNED: _PINNED[u] = len(_PINNED)
                 c["urls"] = list(dict.fromkeys([u for u in urls if not is_blocked(u)] + c["urls"]))
         recount(data)
+    # 地区菜单：中国（原分组）/ 亚洲 / 欧洲 / 美国 / 全球
+    _REGION = {"亚洲": "亚洲", "欧洲": "欧洲", "美国": "美国", "全球": "全球", "港台": "亚洲"}
+    for g in data["groups"]:
+        g["region"] = _REGION.get(g["name"], "中国")
+    _order = {"中国": 0, "亚洲": 1, "欧洲": 2, "美国": 3, "全球": 4}
+    data["groups"].sort(key=lambda g: _order.get(g["region"], 9))
     if probe:
         try:
             res = probe_all(probe_targets(data), fn=probe_fn or probe_one, budget=probe_budget)
