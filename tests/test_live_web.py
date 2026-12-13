@@ -157,7 +157,7 @@ class TestLiveWebBuild(unittest.TestCase):
         self.assertEqual(d["stats"]["blocked_lines"], 2)
         B.apply_probe(d, {"https://raw.githubusercontent.com/ChiSheng9/iptv/master/TV18.m3u8": "blocked",
                           "https://ali-m-l.cztv.com/x.m3u8": "ok", "https://example.com/y.m3u8": "ok"})
-        self.assertEqual(chs["东森购物3"]["urls"], [])
+        self.assertNotIn("东森购物3", chs)  # 只有伪源的频道整条下架
         self.assertEqual(chs["央视"]["urls"][0], "https://ali-m-l.cztv.com/x.m3u8")  # 国内CDN优先
         js = open(os.path.join(ROOT, "live-web", "static", "app.js"), encoding="utf-8").read()
         self.assertNotIn("youtube", js.lower())
