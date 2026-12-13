@@ -56,7 +56,10 @@ def is_blocked(u: str) -> bool:
 
 # 国内 CDN/台源优先（大陆直达、中转出口也更易拉到）；境外源排后不误删
 _CN_HINT = re.compile(r"(\.cn$|cztv|hebyun|kankanlive|myalicdn|kwimgs|bdstatic|cctv|cnr\.cn|qingting|ximalaya|51kandianshi|yunxya|gztv|hrbtv|voc\.com|nntv|lytv|kan0512|wcetv|vzan|olelive|alicdn|tencent|qq\.com|bilibili|douyin|kuaishou|mgtv|iqiyi|youku)", re.I)
+_PINNED: dict = {}  # extra.json 精选源顺序（实测可播），probe 重排不得埋没
 def _line_key(u: str):
+    if u in _PINNED:
+        return (-1, _PINNED[u])
     from urllib.parse import urlsplit
     import ipaddress
     try:
@@ -261,15 +264,15 @@ def apply_probe(data: dict, res: dict) -> None:
     http 原线路始终保留在 ext 里，供外部播放器使用。"""
     rank = {"ok": 0, "no_cors": 0, "unknown": 1, "dead": 2}
     def _rank(u):
-        return rank.get(res.get(u, "unknown"), 1)
+        return -1 if u in _PINNED else rank.get(res.get(u, "unknown"), 1)
     trusted = _trusted_hosts(res)
     upgraded = 0
     for g in data["groups"]:
         for c in g["channels"]:
             native = [u for u in c["urls"] if res.get(u) != "blocked" and not is_blocked(u)]
             native = sorted(native, key=lambda u: (_rank(u),) + _line_key(u))
-            ok_native = [u for u in native if _rank(u) == 0]
-            rest = [u for u in native if _rank(u) != 0]
+            ok_native = [u for u in native if _rank(u) <= 0]
+            rest = [u for u in native if _rank(u) > 0]
             ups_ok, ups_maybe = [], []
             for u in c["ext"]:
                 h = _upgrade(u)
@@ -333,6 +336,8 @@ def build(src: str, out: str, probe: bool = False, probe_fn=None, probe_budget: 
                 c = next((x for x in g["channels"] if x["name"] == cname), None)
                 if c is None:
                     c = {"name": cname, "urls": [], "ext": []}; g["channels"].append(c)
+                for u in urls:
+                    if u not in _PINNED: _PINNED[u] = len(_PINNED)
                 c["urls"] = list(dict.fromkeys([u for u in urls if not is_blocked(u)] + c["urls"]))
         recount(data)
     if probe:

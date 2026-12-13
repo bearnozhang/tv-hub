@@ -73,6 +73,16 @@ class TestLiveWebBuild(unittest.TestCase):
         self.assertIn("http://up.example/2.m3u8", chs["CCTV-2"]["urls"])
         self.assertEqual(d["stats"]["ext_only_channels"], 0)
 
+    def test_pinned_extra_survives_probe(self):
+        # 精选源(翡翠台AVC快源)probe判dead也不得被重排埋没
+        B._PINNED.clear(); B._PINNED["http://pin.example/fct"] = 0
+        try:
+            d = B.parse_live_txt("港台,#genre#\n翡翠台,https://ok.example/f.m3u8\n翡翠台,http://pin.example/fct\n")
+            B.apply_probe(d, {"https://ok.example/f.m3u8": "ok", "http://pin.example/fct": "dead"})
+            self.assertEqual(d["groups"][0]["channels"][0]["urls"][0], "http://pin.example/fct")
+        finally:
+            B._PINNED.clear()
+
     def test_trusted_host_requires_cors(self):
         res = {"https://h.example/1": "ok", "https://h.example/2": "ok", "https://h.example/3": "no_cors"}
         self.assertEqual(B._trusted_hosts(res), set())
