@@ -274,6 +274,52 @@ async function handleLoginPost(request, env) {
   return loginPage(env, FAIL_MSG, 401);
 }
 
+
+/* ---------------- 流中转 /proxy ----------------
+ * 根因修复：直播源普遍无 CORS 头、校验 Referer、或只有 http，
+ * 浏览器直连全灭。登录后同源中转：服务端带源站 Referer 拉取，
+ * m3u8 内部地址改写回 /proxy，分片透传。仅登录会话可用，非公开代理。 */
+async function handleProxy(request, url) {
+  const target = url.searchParams.get("u") || "";
+  let t;
+  try { t = new URL(target); } catch (e) { return plain("Bad Request", 400); }
+  if (t.protocol !== "http:" && t.protocol !== "https:") return plain("Bad Request", 400);
+  if (/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(t.hostname)) return plain("Bad Request", 400);
+  let resp;
+  try {
+    resp = await fetch(t.toString(), {
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+        "Referer": t.origin + "/",
+        ...(request.headers.get("Range") ? { Range: request.headers.get("Range") } : {}),
+      },
+      redirect: "follow",
+    });
+  } catch (e) { return plain("Bad Gateway", 502); }
+  const ct = (resp.headers.get("Content-Type") || "").toLowerCase();
+  const isPlaylist = ct.includes("mpegurl") || /\.m3u8(\?|$)/i.test(t.pathname + t.search);
+  const headers = new Headers();
+  headers.set("Cache-Control", "no-store");
+  if (isPlaylist && resp.ok) {
+    const text = await resp.text();
+    if (!text.includes("#EXTM3U")) return plain("Bad Gateway", 502);
+    const base = resp.url || t.toString();
+    const wrap = (ref) => "/proxy?u=" + encodeURIComponent(new URL(ref, base).toString());
+    const out = text.split(/\r?\n/).map((line) => {
+      const tr = line.trim();
+      if (!tr) return line;
+      if (tr.startsWith("#")) return line.replace(/URI="([^"]+)"/g, (m, uri) => 'URI="' + wrap(uri) + '"');
+      return wrap(tr);
+    }).join("\n");
+    headers.set("Content-Type", "application/vnd.apple.mpegurl");
+    return new Response(out, { status: 200, headers });
+  }
+  for (const h of ["Content-Type", "Content-Length", "Content-Range", "Accept-Ranges"]) {
+    const v = resp.headers.get(h); if (v) headers.set(h, v);
+  }
+  return new Response(resp.body, { status: resp.status, headers });
+}
+
 /* ---------------- 路由 ---------------- */
 async function route(context) {
   const { request, env, next } = context;
@@ -304,6 +350,10 @@ async function route(context) {
     return plain("Unauthorized", 401);
   }
 
+  if (path === "/proxy") {
+    if (method !== "GET" && method !== "HEAD") return plain("Method Not Allowed", 405, { Allow: "GET, HEAD" });
+    return handleProxy(request, url);
+  }
   if (!APP_PATHS.has(path)) return plain("Not Found", 404);
   if (method !== "GET" && method !== "HEAD") return plain("Method Not Allowed", 405, { Allow: "GET, HEAD" });
 

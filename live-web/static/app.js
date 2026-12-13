@@ -19,7 +19,7 @@
       if (r.status === 401 || r.redirected && /\/login/.test(r.url)) { location.href = "/login"; throw new Error("auth"); }
       return r.json();
     })
-    .then(function (d) { data = d; init(); })
+    .then(function (d) { data = d; data.groups.forEach(function(g){g.channels.forEach(function(c){ if(c.ext&&c.ext.length){c.urls=c.urls.concat(c.ext.filter(function(u){return /^https?:\/\//i.test(u);}));}});}); init(); })
     .catch(function (e) { if (e.message !== "auth") show("频道表加载失败：" + e.message); });
 
   function init() {
@@ -133,7 +133,7 @@
   function play(ch, idx, manual) {
     if (ch !== cur || manual) startIdx = idx; // 自动轮换从这里开始，转一圈即停
     cur = ch; lineIdx = idx;
-    var url = ch.urls[idx];
+    var rawUrl = ch.urls[idx]; var url = rawUrl ? "/proxy?u=" + encodeURIComponent(rawUrl) : rawUrl;
     stop(); toggleExt(false); renderLines(); renderChannels();
     $("nowName").textContent = ch.name;
     if (!url) { // 只有 http 线路：不在网页里播，直接给外部播放选项
@@ -145,7 +145,7 @@
     show("正在连接 线路 " + (idx + 1) + "/" + ch.urls.length + " …");
     try { localStorage.setItem("live.last", JSON.stringify({ g: findGroup(ch), c: ch.name })); } catch (e) {}
     timer = setTimeout(function () { fail("起播超时"); }, START_TIMEOUT);
-    if (/\.mp4(\?|$)/i.test(url)) {
+    if (/\.mp4(\?|$)/i.test(rawUrl)) {
       video.src = url; // 直链 mp4：原生播放，不走 hls.js
     } else if (window.Hls && Hls.isSupported()) {
       hls = new Hls({ manifestLoadingTimeOut: START_TIMEOUT, manifestLoadingMaxRetry: 0, levelLoadingMaxRetry: 1, fragLoadingMaxRetry: 2, enableWorker: true, lowLatencyMode: false });
