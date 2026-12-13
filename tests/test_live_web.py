@@ -173,6 +173,9 @@ class TestLiveWebBuild(unittest.TestCase):
         # 外部播放链接只经过 safeUrl 白名单（http/https/rtmp/rtsp）
         self.assertIn("function safeUrl", js)
         self.assertRegex(js, r"var s = safeUrl\(u\); if \(!s\) return")
+        # 分组点击必须绑到真实元素，未定义变量会让 init 抛错、频道表加载失败
+        self.assertIn('$("groups").addEventListener("click"', js)
+        self.assertNotRegex(js, r"(?m)^\s*gs\.")
 
 
 def _node_major():

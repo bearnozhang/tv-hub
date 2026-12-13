@@ -37,7 +37,7 @@
       curRegion=b.dataset.r; var i=data.groups.findIndex(function(g){return (g.region||"中国")===curRegion;});
       if(i>=0) curGroup=i; $("q").value=""; renderGroups(); renderChannels(); });
     renderGroupButtons();
-    gs.addEventListener("click", function (e) {
+    $("groups").addEventListener("click", function (e) {
       var b = e.target.closest("button"); if (!b) return;
       curGroup = +b.dataset.i; $("q").value = ""; renderGroups(); renderChannels();
       $("app").classList.remove("menu");
@@ -83,7 +83,7 @@
     if (data.groups[curGroup]) curRegion = data.groups[curGroup].region || "中国";
     [].forEach.call($("regions").children, function(b){ b.classList.toggle("on", b.dataset.r===curRegion); });
     renderGroupButtons();
-    [].forEach.call($("groups").children, function (b, i) { b.classList.toggle("on", i === curGroup); });
+    [].forEach.call($("groups").children, function (b) { b.classList.toggle("on", +b.dataset.i === curGroup); });
     $("title").textContent = data.groups[curGroup] ? data.groups[curGroup].name : "直播";
   }
 
