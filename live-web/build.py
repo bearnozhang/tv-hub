@@ -40,7 +40,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 
 MIN_CHANNELS = 20
-_MULTI = re.compile(r"#(?=[A-Za-z][A-Za-z0-9+.-]*://)")  # 低于此数视为构建异常，拒绝产出（防止空表覆盖线上）
+_MULTI = re.compile(r"#(?=[A-Za-z][A-Za-z0-9+.-]*://)")
+_YT = re.compile(r"(?:youtube(?:-nocookie)?\.com/(?:watch\?[^\s]*?v=|live/|embed/|shorts/)|youtu\.be/)([A-Za-z0-9_-]{6,20})", re.I)
+def youtube_id(u: str):
+    m = _YT.search(u or "")
+    return m.group(1) if m else None
 
 
 def parse_live_txt(text: str) -> dict:
@@ -76,7 +80,13 @@ def parse_live_txt(text: str) -> dict:
                 cur["_idx"][name] = ch
                 cur["channels"].append(ch)
             low = u.lower()
-            if low.startswith("https://"):
+            yid = youtube_id(u)
+            if yid:
+                https_lines += 1
+                marker = "yt:" + yid
+                if marker not in ch["urls"]:
+                    ch["urls"].append(marker)
+            elif low.startswith("https://"):
                 https_lines += 1
                 if u not in ch["urls"]:
                     ch["urls"].append(u)
@@ -130,6 +140,15 @@ def probe_one(url: str, timeout: float = 6.0) -> str:
         txt = body.decode("utf-8", "replace")
         if "#EXTM3U" not in txt[:2000]:
             return "dead"
+        # 伪 m3u8：内层是 YouTube 页面链接（如 ChiSheng9 台湾台），hls.js 当分片解析必报
+        # levelParsingError。识别出来转 yt: 标记，前端用官方嵌入播放器播。
+        for _l in txt.splitlines():
+            _l = _l.strip()
+            if _l and not _l.startswith("#"):
+                _y = youtube_id(_l)
+                if _y:
+                    return "yt:" + _y
+                break
         if acao not in ("*", PROBE_ORIGIN):
             return "no_cors"
         if "#EXT-X-STREAM-INF" in txt:  # 主列表：再看第一条子列表
@@ -215,25 +234,33 @@ def apply_probe(data: dict, res: dict) -> None:
     """按探测结果：http→https 能播的收进 urls；原生 https 线路按可播程度稳定排序。
     http 原线路始终保留在 ext 里，供外部播放器使用。"""
     rank = {"ok": 0, "unknown": 1, "dead": 1, "no_cors": 2}
+    def _conv(u):
+        v = res.get(u, "")
+        return v if isinstance(v, str) and v.startswith("yt:") else u
+    def _rank(u):
+        v = res.get(u, "unknown")
+        return 0 if isinstance(v, str) and v.startswith("yt:") else rank.get(v, 1)
     trusted = _trusted_hosts(res)
     upgraded = 0
     for g in data["groups"]:
         for c in g["channels"]:
-            native = sorted(c["urls"], key=lambda u: rank.get(res.get(u, "unknown"), 1))
-            ok_native = [u for u in native if res.get(u) == "ok"]
-            rest = [u for u in native if res.get(u) != "ok"]
+            native = sorted(c["urls"], key=_rank)
+            ok_native = [_conv(u) for u in native if _rank(u) == 0]
+            rest = [_conv(u) for u in native if _rank(u) != 0]
             ups_ok, ups_maybe = [], []
             for u in c["ext"]:
                 h = _upgrade(u)
                 if not h or h in native or h in ups_ok or h in ups_maybe:
                     continue
                 v = res.get(h)
-                if v == "ok":
+                if isinstance(v, str) and v.startswith("yt:"):
+                    if v not in ups_ok: ups_ok.append(v)
+                elif v == "ok":
                     ups_ok.append(h)
                 elif v in ("dead", "unknown") and _host(h) in trusted:
                     ups_maybe.append(h)
             upgraded += len(ups_ok) + len(ups_maybe)
-            c["urls"] = ok_native + ups_ok + rest + ups_maybe
+            c["urls"] = list(dict.fromkeys(ok_native + ups_ok + rest + ups_maybe))
     data["stats"]["upgraded_lines"] = upgraded
     data["stats"]["probed"] = sum(1 for v in res.values() if v != "unknown")
     data["stats"]["probe_ok"] = sum(1 for v in res.values() if v == "ok")

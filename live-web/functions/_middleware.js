@@ -106,6 +106,7 @@ const APP_CSP = [
   "img-src 'self' data:",
   "font-src 'self'",
   "media-src 'self' blob: https:",
+  "frame-src https://www.youtube-nocookie.com",
   "connect-src 'self' https:",
   "worker-src 'self' blob:",
   "manifest-src 'self'",
@@ -303,6 +304,8 @@ async function handleProxy(request, url) {
   if (isPlaylist && resp.ok) {
     const text = await resp.text();
     if (!text.includes("#EXTM3U")) return plain("Bad Gateway", 502);
+    const firstSeg = text.split(/\r?\n/).map((l) => l.trim()).find((l) => l && !l.startsWith("#")) || "";
+    if (/youtube\.com\/(watch|live\/)|youtu\.be\//i.test(firstSeg)) return plain("Bad Gateway", 502); // 伪m3u8内嵌YT页面，hls必解析失败
     const base = resp.url || t.toString();
     const wrap = (ref) => "/proxy?u=" + encodeURIComponent(new URL(ref, base).toString());
     const out = text.split(/\r?\n/).map((line) => {
