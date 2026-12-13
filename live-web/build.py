@@ -321,6 +321,20 @@ def strip_source_maps(out: str) -> None:
 def build(src: str, out: str, probe: bool = False, probe_fn=None, probe_budget: float = 150.0) -> dict:
     with open(src, encoding="utf-8-sig") as f:
         data = parse_live_txt(f.read())
+    # 精选补充源（GitHub Guovin/suxuang 实测可播，2026-12-13）：补央视/港台缺口，前置排序
+    extra_p = os.path.join(HERE, "extra.json")
+    if os.path.exists(extra_p):
+        extra = json.load(open(extra_p, encoding="utf-8"))
+        for gname, chans in extra.items():
+            g = next((x for x in data["groups"] if x["name"] == gname), None)
+            if g is None:
+                g = {"name": gname, "channels": []}; data["groups"].append(g)
+            for cname, urls in chans.items():
+                c = next((x for x in g["channels"] if x["name"] == cname), None)
+                if c is None:
+                    c = {"name": cname, "urls": [], "ext": []}; g["channels"].append(c)
+                c["urls"] = list(dict.fromkeys([u for u in urls if not is_blocked(u)] + c["urls"]))
+        recount(data)
     if probe:
         try:
             res = probe_all(probe_targets(data), fn=probe_fn or probe_one, budget=probe_budget)
