@@ -1,0 +1,62 @@
+name: live-web
+
+# 网页直播站 live.bearno1.dpdns.org（Cloudflare Pages 项目 live-tv）自动发布。
+#
+# 触发：
+#   1. update.yml 成功跑完（workflow_run）—— 每天两次频道表刷新后自动重建网页站。
+#      注意：update.yml 用 GITHUB_TOKEN 推送的提交**不会**触发 push 事件，
+#      所以这里必须用 workflow_run，而不能只靠 push paths。
+#   2. 手动改了 live-web/ 或 public/live.txt 并推送到 main。
+#   3. 手动 workflow_dispatch（例如在 Cloudflare 后台加完 LIVE_USER/LIVE_PASS 后想立刻生效）。
+#
+# 部署走 Cloudflare API（wrangler pages deploy），不经过自定义域，GitHub IP 被自定义域拦截不影响。
+# 复用仓库 Secret CLOUDFLARE_API_TOKEN（与 deploy.yml 同一个）；该 token 需含 Cloudflare Pages: Edit 权限。
+"on":
+  workflow_run:
+    workflows: [update]
+    types: [completed]
+    branches: [main]
+  push:
+    branches: [main]
+    paths:
+      - live-web/**
+      - public/live.txt
+      - .github/workflows/live-web.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-web-deploy
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: 构建网页站（live.txt → channels.json）
+        run: python live-web/build.py
+
+      - name: 发布到 Cloudflare Pages（live-tv / main）
+        working-directory: live-web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          npx --yes wrangler@4 pages deploy dist --project-name live-tv --branch main --commit-dirty=true --commit-message "tv-hub ${GITHUB_SHA::7}"
