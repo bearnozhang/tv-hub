@@ -46,12 +46,28 @@ def youtube_id(u: str):
     m = _YT.search(u or "")
     return m.group(1) if m else None
 
+# 中国网络不可达/登录墙：YouTube 系一律剔除，绝不嵌入（大陆看不了，专家组定案）
+_BLOCKED_HOST = re.compile(r"(^|\.)(youtube\.com|youtube-nocookie\.com|youtu\.be|googlevideo\.com)$", re.I)
+def is_blocked(u: str) -> bool:
+    from urllib.parse import urlsplit
+    try: h=(urlsplit(u).hostname or "").lower()
+    except ValueError: return True
+    return bool(_BLOCKED_HOST.search(h)) or youtube_id(u) is not None or "raw.githubusercontent.com/chisheng9/" in u.lower()  # 已实测整仓伪m3u8内嵌YT
+
+# 国内 CDN/台源优先（大陆直达、中转出口也更易拉到）；境外源排后不误删
+_CN_HINT = re.compile(r"(\.cn$|cztv|hebyun|kankanlive|myalicdn|kwimgs|bdstatic|cctv|cnr\.cn|qingting|ximalaya|51kandianshi|yunxya|gztv|hrbtv|voc\.com|nntv|lytv|kan0512|wcetv|vzan|olelive|alicdn|tencent|qq\.com|bilibili|douyin|kuaishou|mgtv|iqiyi|youku)", re.I)
+def cn_rank(u: str) -> int:
+    from urllib.parse import urlsplit
+    try: h=(urlsplit(u).hostname or "").lower()
+    except ValueError: return 1
+    return 0 if _CN_HINT.search(h) else 1
+
 
 def parse_live_txt(text: str) -> dict:
     groups: list[dict] = []
     index: dict[str, dict] = {}  # 组名 -> group
     cur = None
-    total_lines = http_lines = https_lines = 0
+    total_lines = http_lines = https_lines = blocked_lines = 0
     for raw in text.splitlines():
         line = raw.strip().lstrip("\ufeff")
         if not line or line.startswith("//") or "," not in line:
@@ -80,12 +96,9 @@ def parse_live_txt(text: str) -> dict:
                 cur["_idx"][name] = ch
                 cur["channels"].append(ch)
             low = u.lower()
-            yid = youtube_id(u)
-            if yid:
-                https_lines += 1
-                marker = "yt:" + yid
-                if marker not in ch["urls"]:
-                    ch["urls"].append(marker)
+            if is_blocked(u):
+                blocked_lines += 1
+                continue
             elif low.startswith("https://"):
                 https_lines += 1
                 if u not in ch["urls"]:
@@ -100,7 +113,7 @@ def parse_live_txt(text: str) -> dict:
         chs = [c for c in g["channels"] if c["urls"] or c["ext"]]
         if chs:
             out_groups.append({"name": g["name"], "channels": chs})
-    data = {"groups": out_groups, "stats": {"source_lines": total_lines, "https_lines": https_lines}}
+    data = {"groups": out_groups, "stats": {"source_lines": total_lines, "https_lines": https_lines, "blocked_lines": blocked_lines}}
     recount(data)
     return data
 
@@ -147,7 +160,7 @@ def probe_one(url: str, timeout: float = 6.0) -> str:
             if _l and not _l.startswith("#"):
                 _y = youtube_id(_l)
                 if _y:
-                    return "yt:" + _y
+                    return "blocked"  # 伪m3u8内嵌YouTube：大陆不可看，剔除
                 break
         if acao not in ("*", PROBE_ORIGIN):
             return "no_cors"
@@ -234,33 +247,30 @@ def apply_probe(data: dict, res: dict) -> None:
     """按探测结果：http→https 能播的收进 urls；原生 https 线路按可播程度稳定排序。
     http 原线路始终保留在 ext 里，供外部播放器使用。"""
     rank = {"ok": 0, "unknown": 1, "dead": 1, "no_cors": 2}
-    def _conv(u):
-        v = res.get(u, "")
-        return v if isinstance(v, str) and v.startswith("yt:") else u
     def _rank(u):
-        v = res.get(u, "unknown")
-        return 0 if isinstance(v, str) and v.startswith("yt:") else rank.get(v, 1)
+        return rank.get(res.get(u, "unknown"), 1)
     trusted = _trusted_hosts(res)
     upgraded = 0
     for g in data["groups"]:
         for c in g["channels"]:
-            native = sorted(c["urls"], key=_rank)
-            ok_native = [_conv(u) for u in native if _rank(u) == 0]
-            rest = [_conv(u) for u in native if _rank(u) != 0]
+            native = [u for u in c["urls"] if res.get(u) != "blocked" and not is_blocked(u)]
+            native = sorted(native, key=lambda u: (_rank(u), cn_rank(u)))
+            ok_native = [u for u in native if _rank(u) == 0]
+            rest = [u for u in native if _rank(u) != 0]
             ups_ok, ups_maybe = [], []
             for u in c["ext"]:
                 h = _upgrade(u)
                 if not h or h in native or h in ups_ok or h in ups_maybe:
                     continue
                 v = res.get(h)
-                if isinstance(v, str) and v.startswith("yt:"):
-                    if v not in ups_ok: ups_ok.append(v)
+                if v == "blocked" or is_blocked(h):
+                    continue
                 elif v == "ok":
                     ups_ok.append(h)
                 elif v in ("dead", "unknown") and _host(h) in trusted:
                     ups_maybe.append(h)
             upgraded += len(ups_ok) + len(ups_maybe)
-            c["urls"] = list(dict.fromkeys(ok_native + ups_ok + rest + ups_maybe))
+            c["urls"] = list(dict.fromkeys(sorted(ok_native + ups_ok, key=cn_rank) + sorted(rest + ups_maybe, key=cn_rank)))
     data["stats"]["upgraded_lines"] = upgraded
     data["stats"]["probed"] = sum(1 for v in res.values() if v != "unknown")
     data["stats"]["probe_ok"] = sum(1 for v in res.values() if v == "ok")

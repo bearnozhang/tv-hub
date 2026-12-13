@@ -10,7 +10,7 @@
   var bad = {}; // url -> true（本次会话里失败过的线路）
 
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
-  function host(u) { if (/^yt:/.test(u||"")) return "youtube.com"; try { return new URL(u).host; } catch (e) { return ""; } }
+  function host(u) { try { return new URL(u).host; } catch (e) { return ""; } }
   function show(msg) { overlay.textContent = msg; overlay.classList.remove("hide"); }
   function hide() { overlay.classList.add("hide"); }
 
@@ -126,7 +126,6 @@
 
   function stop() {
     clearTimeout(timer); timer = null;
-    var yt = $("yt"); if (yt) { yt.classList.add("hide"); yt.removeAttribute("src"); }
     if (hls) { hls.destroy(); hls = null; }
     video.removeAttribute("src"); video.load();
   }
@@ -145,11 +144,6 @@
     document.title = ch.name + " · 直播";
     show("正在连接 线路 " + (idx + 1) + "/" + ch.urls.length + " …");
     try { localStorage.setItem("live.last", JSON.stringify({ g: findGroup(ch), c: ch.name })); } catch (e) {}
-    if (/^yt:[A-Za-z0-9_-]+$/.test(rawUrl)) { // YouTube 直播：官方嵌入播放器（伪m3u8内嵌YT链接转来）
-      var yt = $("yt");
-      yt.src = "https://www.youtube-nocookie.com/embed/" + rawUrl.slice(3) + "?autoplay=1&playsinline=1&rel=0";
-      yt.classList.remove("hide"); hide(); renderLines(); return;
-    }
     timer = setTimeout(function () { fail("起播超时"); }, START_TIMEOUT);
     if (/\.mp4(\?|$)/i.test(rawUrl)) {
       video.src = url; // 直链 mp4：原生播放，不走 hls.js

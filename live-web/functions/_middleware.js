@@ -106,7 +106,7 @@ const APP_CSP = [
   "img-src 'self' data:",
   "font-src 'self'",
   "media-src 'self' blob: https:",
-  "frame-src https://www.youtube-nocookie.com",
+  "frame-src 'none'",
   "connect-src 'self' https:",
   "worker-src 'self' blob:",
   "manifest-src 'self'",
@@ -286,6 +286,7 @@ async function handleProxy(request, url) {
   try { t = new URL(target); } catch (e) { return plain("Bad Request", 400); }
   if (t.protocol !== "http:" && t.protocol !== "https:") return plain("Bad Request", 400);
   if (/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(t.hostname)) return plain("Bad Request", 400);
+  if (/(^|\.)(youtube\.com|youtube-nocookie\.com|youtu\.be|googlevideo\.com)$/i.test(t.hostname)) return plain("Bad Gateway", 502); // 大陆不可达，拒绝中转
   let resp;
   try {
     resp = await fetch(t.toString(), {

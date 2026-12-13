@@ -149,17 +149,18 @@ class TestLiveWebBuild(unittest.TestCase):
                 if f.endswith((".js", ".css")):
                     self.assertNotIn("sourceMappingURL", open(os.path.join(out, f), encoding="utf-8").read(), f)
 
-    def test_youtube_pseudo_m3u8_becomes_embed(self):
-        # 东森购物3 实测：raw.githubusercontent TV18.m3u8 内层是 youtube watch 链接，
-        # hls.js 当分片解析报 levelParsingError；probe 须识别并转 yt: 标记
-        d = B.parse_live_txt("港台,#genre#\n东森购物3,https://raw.githubusercontent.com/ChiSheng9/iptv/master/TV18.m3u8\n直链,https://www.youtube.com/watch?v=2IGZjBPTPT8")
-        chs = {c["name"]: c for c in d["groups"][0]["channels"]}
-        self.assertEqual(chs["直链"]["urls"], ["yt:2IGZjBPTPT8"])
-        B.apply_probe(d, {"https://raw.githubusercontent.com/ChiSheng9/iptv/master/TV18.m3u8": "yt:2IGZjBPTPT8"})
-        self.assertEqual(chs["东森购物3"]["urls"], ["yt:2IGZjBPTPT8"])
-        self.assertEqual(B.youtube_id("https://youtu.be/abcDEF123_-"), "abcDEF123_-")
+    def test_youtube_sources_dropped_for_china_network(self):
+        # 大陆网络 YouTube 被墙/登录墙：直链与伪m3u8一律剔除，绝不嵌入
+        d = B.parse_live_txt("港台,#genre#\n东森购物3,https://raw.githubusercontent.com/ChiSheng9/iptv/master/TV18.m3u8\n直链,https://www.youtube.com/watch?v=2IGZjBPTPT8\n央视,https://ali-m-l.cztv.com/x.m3u8#https://example.com/y.m3u8")
+        chs = {c["name"]: c for g in d["groups"] for c in g["channels"]}
+        self.assertNotIn("直链", chs)
+        self.assertEqual(d["stats"]["blocked_lines"], 1)
+        B.apply_probe(d, {"https://raw.githubusercontent.com/ChiSheng9/iptv/master/TV18.m3u8": "blocked",
+                          "https://ali-m-l.cztv.com/x.m3u8": "ok", "https://example.com/y.m3u8": "ok"})
+        self.assertEqual(chs["东森购物3"]["urls"], [])
+        self.assertEqual(chs["央视"]["urls"][0], "https://ali-m-l.cztv.com/x.m3u8")  # 国内CDN优先
         js = open(os.path.join(ROOT, "live-web", "static", "app.js"), encoding="utf-8").read()
-        self.assertIn("youtube-nocookie.com/embed/", js)
+        self.assertNotIn("youtube", js.lower())
 
     def test_static_is_csp_clean(self):
         """CSP 只许同源脚本/样式：静态页里不能有内联脚本、内联样式、内联事件。"""
