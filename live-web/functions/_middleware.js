@@ -291,12 +291,12 @@ function isPrivateHost(h) {
 async function socketHttp(t, range) {
   const { connect } = await import("cloudflare:sockets");
   const port = t.port ? Number(t.port) : 80;
-  const socket = connect({ hostname: t.hostname, port }, { secureTransport: "off", allowHalfOpen: false });
+  const socket = connect({ hostname: t.hostname, port }, { secureTransport: "off", allowHalfOpen: true });
   const writer = socket.writable.getWriter();
   const path = (t.pathname || "/") + t.search;
   const req = `GET ${path} HTTP/1.1\r\nHost: ${t.host}\r\nUser-Agent: ${PROXY_UA}\r\nReferer: ${t.origin}/\r\nAccept: */*\r\n${range ? `Range: ${range}\r\n` : ""}Connection: close\r\n\r\n`;
   await writer.write(enc.encode(req));
-  try { await writer.close(); } catch (e) {}
+  writer.releaseLock(); // allowHalfOpen: 不关写端，避免整条socket被关
   const reader = socket.readable.getReader();
   let buf = new Uint8Array(0);
   const dec = new TextDecoder();
