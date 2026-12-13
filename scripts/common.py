@@ -347,7 +347,7 @@ def is_valid_remote_url(u: str) -> bool:
         return False
     if not u.startswith(("http://", "https://")):
         return False
-    if u.startswith(("http://127.0.0.1", "http://localhost", "http://0.0.0.0")):
+    if u.startswith(("http://127.0.0.1", "http://localhost", "http://0.0.0.0")) or "example.com" in u:
         return False
     return True
 
