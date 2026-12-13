@@ -154,7 +154,7 @@ class TestLiveWebBuild(unittest.TestCase):
         d = B.parse_live_txt("港台,#genre#\n东森购物3,https://raw.githubusercontent.com/ChiSheng9/iptv/master/TV18.m3u8\n直链,https://www.youtube.com/watch?v=2IGZjBPTPT8\n央视,https://ali-m-l.cztv.com/x.m3u8#https://example.com/y.m3u8")
         chs = {c["name"]: c for g in d["groups"] for c in g["channels"]}
         self.assertNotIn("直链", chs)
-        self.assertEqual(d["stats"]["blocked_lines"], 1)
+        self.assertEqual(d["stats"]["blocked_lines"], 2)
         B.apply_probe(d, {"https://raw.githubusercontent.com/ChiSheng9/iptv/master/TV18.m3u8": "blocked",
                           "https://ali-m-l.cztv.com/x.m3u8": "ok", "https://example.com/y.m3u8": "ok"})
         self.assertEqual(chs["东森购物3"]["urls"], [])
