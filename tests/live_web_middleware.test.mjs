@@ -192,3 +192,16 @@ test("errors never leak stack traces", async () => {
   assert.equal(await r.text(), "Error");
   assertSecHeaders(r);
 });
+
+test("proxy: no-extension binary segment passes through uncorrupted (翡翠台)", async () => {
+  const mw = await loadMw();
+  const cookie = await login(mw);
+  const seg = new Uint8Array([0x47,0x40,0x11,0x1d,0xff,0xfe,0x00,0x80,0x47,0x40,0x00,0x1f]);
+  const orig = globalThis.fetch;
+  globalThis.fetch = async () => new Response(seg, { status: 200, headers: { "Content-Type": "image/jpeg" } });
+  try {
+    const r = await call(mw, "/proxy?u=" + encodeURIComponent("https://cdn6.cc.cd/api/fct/300355"), { headers: { Cookie: cookie } });
+    assert.equal(r.status, 200);
+    assert.deepEqual(new Uint8Array(await r.arrayBuffer()), seg);
+  } finally { globalThis.fetch = orig; }
+});

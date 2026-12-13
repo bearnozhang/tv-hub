@@ -408,9 +408,33 @@ async function handleProxy(request, url) {
   headers.set("Cache-Control", "no-store");
   headers.set("X-Upstream-Status", String(up.status));
   if (!segLike && up.status >= 200 && up.status < 300) {
-    // 疑似 playlist：读体嗅探（限 2MB），是 m3u8 才改写
+    // 疑似 playlist：先窥首块字节嗅探。翡翠台等源分片无扩展名（/api/fct/123）
+    // 或 init.txt，旧逻辑整段 text() 解码会把二进制分片损坏→必挂。
+    // 非 #EXTM3U 开头一律原样二进制透传（首块+剩余流拼接，不缓冲整段）。
+    let first, reader;
+    try {
+      reader = up.body.getReader();
+      const r0 = await reader.read();
+      first = r0.done ? new Uint8Array(0) : r0.value;
+    } catch (e) { return plain("Bad Gateway", 502); }
+    const head = new TextDecoder().decode(first.slice(0, 64)).trimStart();
+    if (!head.startsWith("#EXTM3U")) {
+      const body = new ReadableStream({
+        async start(c) { if (first.length) c.enqueue(first); },
+        async pull(c) { const { done, value } = await reader.read(); if (done) c.close(); else c.enqueue(value); },
+        async cancel() { try { await reader.cancel(); } catch (e) {} },
+      });
+      headers.set("Content-Type", up.headers.get("content-type") || "video/mp2t");
+      return new Response(body, { status: up.status, headers });
+    }
     let text;
-    try { text = await new Response(up.body).text(); } catch (e) { return plain("Bad Gateway", 502); }
+    try {
+      const chunks = [first]; let size = first.length;
+      for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); size += value.length; if (size > 2 * 1024 * 1024) return plain("Bad Gateway", 502); }
+      const buf = new Uint8Array(size); let o = 0;
+      for (const c of chunks) { buf.set(c, o); o += c.length; }
+      text = new TextDecoder().decode(buf);
+    } catch (e) { return plain("Bad Gateway", 502); }
     if (text.trimStart().startsWith("#EXTM3U")) {
       const firstSeg = text.split(/\r?\n/).map((l) => l.trim()).find((l) => l && !l.startsWith("#")) || "";
       if (/youtube\.com\/(watch|live\/)|youtu\.be\//i.test(firstSeg)) return plain("Bad Gateway", 502);
@@ -429,8 +453,6 @@ async function handleProxy(request, url) {
       headers.set("Content-Type", "application/vnd.apple.mpegurl");
       return new Response(out, { status: 200, headers });
     }
-    headers.set("Content-Type", up.headers.get("content-type") || "application/octet-stream");
-    return new Response(text, { status: up.status, headers });
   }
   for (const h of ["content-type", "content-range", "accept-ranges"]) {
     const v = up.headers.get(h); if (v) headers.set(h, v);
