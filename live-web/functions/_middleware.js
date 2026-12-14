@@ -283,8 +283,24 @@ async function handleLoginPost(request, env) {
  * playlist 按内容嗅探改写（.php/无扩展名也改），分片透传。仅登录可用。 */
 const PROXY_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36";
 function isIpHost(h) { return /^\d{1,3}(\.\d{1,3}){3}$/.test(h) || h.includes(":"); }
-function isPrivateHost(h) {
-  return /^(localhost|127\.|0\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(h) || h === "::1";
+function isPrivateHost(raw) {
+  // URL 已规范化十六进制/八进制/整数 IPv4；这里补尾点、IPv6 括号、
+  // IPv4-mapped IPv6（::ffff:7f00:1）、链路本地与 ULA，防绕过正则。
+  const h = String(raw || "").toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  if (/^(localhost|127\.|0\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(h)) return true;
+  if (h === "::1" || h === "::" || /^fe[89ab]/.test(h) || /^f[cd]/.test(h)) return true;
+  const mapped = h.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+  if (mapped) {
+    const hi = parseInt(mapped[1], 16), lo = parseInt(mapped[2], 16);
+    return isPrivateHost(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`);
+  }
+  return false;
+}
+function isBlockedHost(h) {
+  return /(^|\.)(youtube\.com|youtube-nocookie\.com|youtu\.be|googlevideo\.com)$/i.test(String(h || "").replace(/\.$/, ""));
+}
+function isAllowedProxyTarget(t) {
+  return (t.protocol === "http:" || t.protocol === "https:") && !isPrivateHost(t.hostname) && !isBlockedHost(t.hostname);
 }
 
 // 裸 IP socket HTTP：返回 {status, headers:Map, body:ReadableStream, finalUrl}
@@ -301,8 +317,14 @@ async function socketHttp(t, range) {
   let buf = new Uint8Array(0);
   const dec = new TextDecoder();
   let headEnd = -1;
+  const headDeadline = Date.now() + 12000; // 裸IP源不回响应头时不许无限挂住
   while (headEnd < 0) {
-    const { done, value } = await reader.read();
+    const remain = headDeadline - Date.now();
+    if (remain <= 0) { try { await socket.close(); } catch (e) {} throw new Error("headers timeout"); }
+    const { done, value } = await Promise.race([
+      reader.read(),
+      new Promise((_, rej) => setTimeout(() => rej(new Error("headers timeout")), remain)),
+    ]).catch(async (e) => { try { await socket.close(); } catch (_) {} throw e; });
     if (done) break;
     const nb = new Uint8Array(buf.length + value.length); nb.set(buf); nb.set(value, buf.length); buf = nb;
     headEnd = dec.decode(buf).indexOf("\r\n\r\n");
@@ -359,7 +381,7 @@ async function fetchUpstream(t, range, referer) {
     let hops = 0;
     while ([301,302,303,307,308].includes(r.status) && r.headers.get("location") && hops++ < 3) {
       const nt = new URL(r.headers.get("location"), t);
-      if (isPrivateHost(nt.hostname)) break;
+      if (!isAllowedProxyTarget(nt)) { try { await r.body.cancel(); } catch (e) {} throw new Error("redirect blocked"); }
       try { await r.body.cancel(); } catch (e) {}
       t = nt;
       r = (t.protocol === "http:" && isIpHost(t.hostname)) ? await socketHttp(t, range) : await fetchDomain(t, range, referer);
@@ -374,20 +396,31 @@ async function fetchDomain(t, range, referer) {
     { "User-Agent": PROXY_UA, "Referer": referer || (t.origin + "/") },
     { "User-Agent": "okhttp/4.12.0" },
   ];
-  let last;
+  let last, finalUrl = t.toString();
   for (let i = 0; i < attempts.length; i++) {
-    const resp = await fetch(t.toString(), {
-      headers: { ...attempts[i], ...(range ? { Range: range } : {}) },
-      redirect: "follow",
-      signal: AbortSignal.timeout(12000),
-    });
+    // 手动跟随重定向：每一跳复检私网/YouTube，防公开源 302 跳进内网
+    let cur = t, resp;
+    for (let hop = 0; hop <= 3; hop++) {
+      resp = await fetch(cur.toString(), {
+        headers: { ...attempts[i], ...(range ? { Range: range } : {}) },
+        redirect: "manual",
+        signal: AbortSignal.timeout(12000),
+      });
+      finalUrl = cur.toString();
+      if (![301, 302, 303, 307, 308].includes(resp.status) || !resp.headers.get("location")) break;
+      if (hop === 3) break;
+      const nt = new URL(resp.headers.get("location"), cur);
+      try { await resp.body.cancel(); } catch (e) {}
+      if (!isAllowedProxyTarget(nt)) throw new Error("redirect blocked");
+      cur = nt;
+    }
     last = resp;
     if (![401, 403].includes(resp.status) || i === attempts.length - 1) break;
     try { await resp.body.cancel(); } catch (e) {}
   }
   const headers = new Map();
   last.headers.forEach((v, k) => headers.set(k.toLowerCase(), v));
-  return { status: last.status, headers, body: last.body, finalUrl: last.url || t.toString(), resp: last };
+  return { status: last.status, headers, body: last.body, finalUrl, resp: last };
 }
 
 async function handleProxy(request, url) {
@@ -396,7 +429,7 @@ async function handleProxy(request, url) {
   try { t = new URL(target); } catch (e) { return plain("Bad Request", 400); }
   if (t.protocol !== "http:" && t.protocol !== "https:") return plain("Bad Request", 400);
   if (isPrivateHost(t.hostname)) return plain("Bad Request", 400);
-  if (/(^|\.)(youtube\.com|youtube-nocookie\.com|youtu\.be|googlevideo\.com)$/i.test(t.hostname)) return plain("Bad Gateway", 502);
+  if (isBlockedHost(t.hostname)) return plain("Bad Gateway", 502);
   let referer = null;
   const rParam = url.searchParams.get("r");
   if (rParam) { try { const ru = new URL(rParam); if (/^https?:$/.test(ru.protocol)) referer = ru.origin + "/"; } catch (e) {} }

@@ -205,3 +205,37 @@ test("proxy: no-extension binary segment passes through uncorrupted (翡翠台)"
     assert.deepEqual(new Uint8Array(await r.arrayBuffer()), seg);
   } finally { globalThis.fetch = orig; }
 });
+
+test("proxy: private-host bypass forms rejected before upstream fetch", async () => {
+  const mw = await loadMw();
+  const cookie = await login(mw);
+  const orig = globalThis.fetch;
+  let fetched = 0;
+  globalThis.fetch = async () => { fetched++; return new Response("x"); };
+  try {
+    for (const u of ["http://[::ffff:127.0.0.1]/x.ts", "http://[fe80::1]/x.ts",
+      "http://[fd00::1]/x.ts", "http://localhost./x.ts", "http://0x7f000001/x.ts"]) {
+      const r = await call(mw, "/proxy?u=" + encodeURIComponent(u), { headers: { Cookie: cookie } });
+      assert.equal(r.status, 400, u);
+    }
+    assert.equal(fetched, 0);
+  } finally { globalThis.fetch = orig; }
+});
+
+test("proxy: upstream redirect into private host is blocked, public redirect followed", async () => {
+  const mw = await loadMw();
+  const cookie = await login(mw);
+  const orig = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => new Response(null, { status: 302, headers: { Location: "http://127.0.0.1/admin" } });
+    let r = await call(mw, "/proxy?u=" + encodeURIComponent("https://cdn.example.com/a.ts"), { headers: { Cookie: cookie } });
+    assert.equal(r.status, 502);
+    const seg = new Uint8Array([0x47, 0x40, 0x11]);
+    globalThis.fetch = async (url) => String(url).includes("cdn.example.com")
+      ? new Response(null, { status: 302, headers: { Location: "https://cdn2.example.com/a.ts" } })
+      : new Response(seg, { status: 200, headers: { "Content-Type": "video/mp2t" } });
+    r = await call(mw, "/proxy?u=" + encodeURIComponent("https://cdn.example.com/a.ts"), { headers: { Cookie: cookie } });
+    assert.equal(r.status, 200);
+    assert.deepEqual(new Uint8Array(await r.arrayBuffer()), seg);
+  } finally { globalThis.fetch = orig; }
+});
