@@ -2,30 +2,19 @@
   "spider": "https://img2.gelonghui.com/library/46da6-aa33493f-1c1d-4f35-9990-0be4bdbf0c64.png;md5;46da6b6a6a111d7924717db2ae790de3",
   "sites": [
     {
+      "key": "7ced0073619101d397b5c86fc3578ed4",
+      "name": "[80ms|apple] 💥┃火狐2K┃有广",
+      "type": 1,
+      "api": "https://hhzyapi.com/api.php/provide/vod/",
+      "group": "综合-采集站"
+    },
+    {
       "searchable": 1,
       "quickSearch": 1,
       "api": "https://360zyzz.com/api.php/provide/vod",
       "key": "360-4",
       "type": 1,
       "name": "[137ms|zy] 🍏360",
-      "group": "综合-采集站"
-    },
-    {
-      "searchable": 1,
-      "quickSearch": 1,
-      "api": "https://api.ddapi.cc/api.php/provide/vod/at/json",
-      "key": "滴滴-2",
-      "type": 1,
-      "name": "[137ms|zy] 🍊滴滴",
-      "group": "综合-采集站"
-    },
-    {
-      "searchable": 0,
-      "quickSearch": 1,
-      "api": "https://api.okzyw.net/api.php/provide/vod",
-      "key": "OK",
-      "type": 1,
-      "name": "[137ms|zy] 🍏OK",
       "group": "综合-采集站"
     },
     {
@@ -101,10 +90,46 @@
       "group": "综合-采集站"
     },
     {
-      "key": "tim_kczy",
-      "name": "🚀 快车秒播 [208ms]",
+      "key": "tim_sdzy",
+      "name": "🚀 闪电秒播 [241ms]",
       "type": 1,
-      "api": "http://caiji.kuaichezy.org/api.php/provide/vod/",
+      "api": "http://sdzyapi.com/api.php/provide/vod/",
+      "searchable": 1,
+      "quickSearch": 1,
+      "changeable": 1,
+      "playerType": 2,
+      "categories": [
+        "动作片",
+        "喜剧片",
+        "爱情片",
+        "科幻片",
+        "恐怖片",
+        "剧情片",
+        "战争片",
+        "纪录片",
+        "国产剧",
+        "欧美剧",
+        "香港剧",
+        "韩国剧",
+        "台湾剧",
+        "日本剧",
+        "海外剧",
+        "泰国剧",
+        "大陆综艺",
+        "港台综艺",
+        "日韩综艺",
+        "欧美综艺",
+        "国产动漫",
+        "日韩动漫",
+        "欧美动漫"
+      ],
+      "group": "综合-采集站"
+    },
+    {
+      "key": "tim_wjzy",
+      "name": "🚀 无尽秒播 [336ms]",
+      "type": 1,
+      "api": "https://api.wujinapi.net/api.php/provide/vod/",
       "searchable": 1,
       "quickSearch": 1,
       "changeable": 1,
