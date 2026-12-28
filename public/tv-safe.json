@@ -1,10 +1,40 @@
 {
   "sites": [
     {
-      "key": "7ced0073619101d397b5c86fc3578ed4",
-      "name": "[107ms|apple] 💥┃火狐2K┃有广",
+      "key": "kcbc3d1",
+      "name": "[86ms|vv] 影视 • 星光4K[直连] 「tvyuan」 [2.8s]",
       "type": 1,
-      "api": "https://hhzyapi.com/api.php/provide/vod/",
+      "api": "https://xkykmovie.com/api/maccms",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
+      "changeable": 1,
+      "categories": [
+        "电影",
+        "电视剧",
+        "动漫",
+        "综艺",
+        "纪录片"
+      ],
+      "group": "4K-直连点播"
+    },
+    {
+      "key": "k68291c",
+      "name": "[129ms|直播] 🌼金鹰┃资源🌼 「tvyuan」 [0.9s]",
+      "type": 1,
+      "api": "https://jyzyapi.com/provide/vod/from/jinyingm3u8/at/json",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1,
+      "group": "综合-采集站"
+    },
+    {
+      "searchable": 1,
+      "quickSearch": 1,
+      "api": "https://www.huyaapi.com/api.php/provide/vod/from/hym3u8/at/json",
+      "key": "虎牙-4",
+      "type": 1,
+      "name": "[137ms|zy] 🍏虎牙",
       "group": "综合-采集站"
     },
     {
@@ -14,15 +44,6 @@
       "key": "360-4",
       "type": 1,
       "name": "[137ms|zy] 🍏360",
-      "group": "综合-采集站"
-    },
-    {
-      "searchable": 1,
-      "quickSearch": 1,
-      "api": "https://api.ddapi.cc/api.php/provide/vod/at/json",
-      "key": "滴滴-2",
-      "type": 1,
-      "name": "[137ms|zy] 🍊滴滴",
       "group": "综合-采集站"
     },
     {
@@ -64,6 +85,24 @@
     {
       "searchable": 1,
       "quickSearch": 1,
+      "api": "https://jipinvip.com/api.php/provide/vod/",
+      "key": "极品",
+      "type": 1,
+      "name": "[137ms|zy] 🍊极品",
+      "group": "综合-采集站"
+    },
+    {
+      "searchable": 1,
+      "quickSearch": 1,
+      "api": "https://fqzy.me//api.php/provide/vod/",
+      "key": "番茄-2",
+      "type": 1,
+      "name": "[137ms|zy] 🍊番茄🪜",
+      "group": "综合-采集站"
+    },
+    {
+      "searchable": 1,
+      "quickSearch": 1,
       "api": "https://www.jingpinx.com//api.php/provide/vod/",
       "key": "精品",
       "type": 1,
@@ -77,34 +116,6 @@
       "key": "色逼",
       "type": 1,
       "name": "[137ms|zy] 🍊色逼",
-      "group": "综合-采集站"
-    },
-    {
-      "searchable": 1,
-      "quickSearch": 1,
-      "api": "http://api.11bat.com/api.php/provide/vod/",
-      "key": "蝙蝠",
-      "type": 1,
-      "name": "[137ms|zy] 🍊蝙蝠",
-      "group": "综合-采集站"
-    },
-    {
-      "searchable": 1,
-      "quickSearch": 1,
-      "api": "https://jkunzyapi.com/api.php/provide/vod/at/json",
-      "key": "鸡坤-2",
-      "type": 1,
-      "name": "[137ms|zy] 🍊鸡坤",
-      "group": "综合-采集站"
-    },
-    {
-      "key": "apixinlangapicom-c23d",
-      "name": "[200ms 我的] 新浪资源",
-      "type": 1,
-      "api": "https://api.xinlangapi.com/xinlangapi.php/provide/vod/json",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1,
       "group": "综合-采集站"
     }
   ]
