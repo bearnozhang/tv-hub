@@ -2,40 +2,30 @@
   "spider": "https://img2.gelonghui.com/library/46da6-aa33493f-1c1d-4f35-9990-0be4bdbf0c64.png;md5;46da6b6a6a111d7924717db2ae790de3",
   "sites": [
     {
-      "key": "kcbc3d1",
-      "name": "[86ms|vv] 影视 • 星光4K[直连] 「tvyuan」 [2.8s]",
-      "type": 1,
-      "api": "https://xkykmovie.com/api/maccms",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1,
-      "changeable": 1,
-      "categories": [
-        "电影",
-        "电视剧",
-        "动漫",
-        "综艺",
-        "纪录片"
-      ],
-      "group": "4K-直连点播"
-    },
-    {
-      "key": "k68291c",
-      "name": "[129ms|直播] 🌼金鹰┃资源🌼 「tvyuan」 [0.9s]",
-      "type": 1,
-      "api": "https://jyzyapi.com/provide/vod/from/jinyingm3u8/at/json",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1,
-      "group": "综合-采集站"
-    },
-    {
       "searchable": 1,
       "quickSearch": 1,
       "api": "https://www.huyaapi.com/api.php/provide/vod/from/hym3u8/at/json",
       "key": "虎牙-4",
       "type": 1,
       "name": "[137ms|zy] 🍏虎牙",
+      "group": "综合-采集站"
+    },
+    {
+      "searchable": 0,
+      "quickSearch": 1,
+      "api": "https://api.okzyw.net/api.php/provide/vod",
+      "key": "OK",
+      "type": 1,
+      "name": "[137ms|zy] 🍏OK",
+      "group": "综合-采集站"
+    },
+    {
+      "searchable": 1,
+      "quickSearch": 1,
+      "api": "https://hhzyapi.com/api.php/provide/vod/at/json",
+      "key": "火狐-3",
+      "type": 1,
+      "name": "[137ms|zy] 🍏火狐",
       "group": "综合-采集站"
     }
   ]
