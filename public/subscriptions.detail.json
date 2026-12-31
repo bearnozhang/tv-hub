@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-31 04:41:51",
+  "updated_at": "2026-12-31 17:15:57",
   "count": 6,
   "base_url": "https://tv.bearno1.dpdns.org",
   "profiles": [
@@ -16,7 +16,7 @@
       "kind": "aggregate-lite"
     },
     {
-      "name": "tv-hub 全量聚合（1739 站 · 体积大）",
+      "name": "tv-hub 全量聚合（1678 站 · 体积大）",
       "url": "https://tv.bearno1.dpdns.org/tv.json",
       "note": "全部上游合并去重；老客户端加载大文件会失败，需手动切换到此",
       "kind": "aggregate"
@@ -28,13 +28,13 @@
       "kind": "single"
     },
     {
-      "name": "hebijunge·TVBox 全量 · 1712 站",
+      "name": "hebijunge·TVBox 全量 · 1650 站",
       "url": "https://tv.bearno1.dpdns.org/profiles/hebi_tvbox.json",
       "note": "实测 2026-10-04：dict，含 sites(4331)/lives(586)/parses(194)/spider，约 1.6MB。仓库 has_pa",
       "kind": "single"
     },
     {
-      "name": "hebijunge·纯点播 · 1708 站",
+      "name": "hebijunge·纯点播 · 1646 站",
       "url": "https://tv.bearno1.dpdns.org/profiles/hebi_vod.json",
       "note": "与 hebi_tvbox 同源同结构（无 lives），保留作为补链备用；去重后增量有限。",
       "kind": "single"
@@ -44,26 +44,26 @@
     {
       "name": "live-mini.txt",
       "groups": 2,
-      "channels": 143,
-      "bytes": 45474
+      "channels": 144,
+      "bytes": 45818
     },
     {
       "name": "live-lite.txt",
       "groups": 7,
-      "channels": 451,
-      "bytes": 145492
+      "channels": 452,
+      "bytes": 145751
     },
     {
       "name": "live-standard.txt",
       "groups": 22,
-      "channels": 776,
-      "bytes": 230683
+      "channels": 777,
+      "bytes": 230942
     },
     {
       "name": "live-full.txt",
       "groups": 35,
-      "channels": 932,
-      "bytes": 267722
+      "channels": 933,
+      "bytes": 268011
     }
   ]
 }
