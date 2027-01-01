@@ -1,6 +1,6 @@
 {
-  "generated_at": "2027-01-01T09:38:39Z",
-  "generated_at_bj": "2027-01-01 17:38:39",
+  "generated_at": "2027-01-01T21:16:27Z",
+  "generated_at_bj": "2027-01-02 05:16:27",
   "base_url": "https://tv.bearno1.dpdns.org",
   "summary": {
     "total_sources": 8,
@@ -13,8 +13,8 @@
     "unique_parses": 220,
     "unique_lives": 651,
     "live_groups": 43,
-    "live_channels": 3889,
-    "live_url_deduped": 441,
+    "live_channels": 3901,
+    "live_url_deduped": 476,
     "subscriptions": 9,
     "sources_used": [
       {
@@ -67,8 +67,8 @@
         "id": "tvs_live_txt",
         "kind": "live_txt",
         "counts": {
-          "lines": 590,
-          "channels": 576,
+          "lines": 655,
+          "channels": 641,
           "groups": 12
         },
         "status": "ok"
@@ -77,8 +77,8 @@
         "id": "tvs_live_m3u",
         "kind": "live_m3u",
         "counts": {
-          "lines": 1169,
-          "channels": 577,
+          "lines": 1299,
+          "channels": 642,
           "groups": 12
         },
         "status": "ok"
@@ -106,21 +106,21 @@
     ],
     "sources_skipped": [],
     "per_source_sites": {
-      "hebi_vod": 0,
       "ysc_single_agg": 2455,
-      "hebi_tvbox": 15305
+      "hebi_tvbox": 15305,
+      "hebi_vod": 0
     },
     "hashes": {
-      "tv": "9ad2d41c5b6ed1c0",
-      "live": "bb3f17492e5b5186",
-      "subscriptions": "74cb7816b1d324bf",
+      "tv": "38cfa7003a7fa809",
+      "live": "ef8cb60ba13bcb6e",
+      "subscriptions": "4c483cfb7080be78",
       "live_txt": "/home/runner/wor",
-      "live_sub": "266c43b488362df3"
+      "live_sub": "3633cbb7acac8749"
     },
     "curate": {
       "curate_in": 1989,
-      "curate_kept": 1712,
-      "curate_dropped": 277,
+      "curate_kept": 1705,
+      "curate_dropped": 284,
       "curate_by_category": {
         "direct": 519,
         "js": 1228,
@@ -134,18 +134,18 @@
       "curate_drop_reasons": {
         "relpath": 122,
         "magnet": 27,
-        "quarantine": 35,
+        "quarantine": 42,
         "pan": 92,
         "broken": 1
       },
       "curate_policy_version": "1.0.0",
       "curate_probe": {
         "probed": 386,
-        "ok": 324,
-        "paid": 0,
-        "fail": 62,
+        "ok": 319,
+        "paid": 6,
+        "fail": 61,
         "skipped_budget": 0,
-        "elapsed_s": 12.2
+        "elapsed_s": 11.4
       }
     }
   },
@@ -157,8 +157,8 @@
       "repo": "Lightconer/tvbox-ysc-config",
       "path": "output/单仓聚合.json",
       "status": "ok",
-      "last_attempt": "2027-01-01T09:38:25Z",
-      "last_success": "2027-01-01T09:38:25Z",
+      "last_attempt": "2027-01-01T21:16:13Z",
+      "last_success": "2027-01-01T21:16:13Z",
       "consecutive_failures": 0,
       "used_url": "https://raw.githubusercontent.com/Lightconer/tvbox-ysc-config/main/output/%E5%8D%95%E4%BB%93%E8%81%9A%E5%90%88.json",
       "http_status": 200,
@@ -185,8 +185,8 @@
       "repo": "Lightconer/tvbox-ysc-config",
       "path": "output/多仓订阅.json",
       "status": "ok",
-      "last_attempt": "2027-01-01T09:38:25Z",
-      "last_success": "2027-01-01T09:38:25Z",
+      "last_attempt": "2027-01-01T21:16:13Z",
+      "last_success": "2027-01-01T21:16:13Z",
       "consecutive_failures": 0,
       "used_url": "https://raw.githubusercontent.com/Lightconer/tvbox-ysc-config/main/output/%E5%A4%9A%E4%BB%93%E8%AE%A2%E9%98%85.json",
       "http_status": 200,
@@ -206,8 +206,8 @@
       "repo": "hebijunge/tvbox-config",
       "path": "tvbox.json",
       "status": "ok",
-      "last_attempt": "2027-01-01T09:38:25Z",
-      "last_success": "2027-01-01T09:38:25Z",
+      "last_attempt": "2027-01-01T21:16:13Z",
+      "last_success": "2027-01-01T21:16:13Z",
       "consecutive_failures": 0,
       "used_url": "https://raw.githubusercontent.com/hebijunge/tvbox-config/main/tvbox.json",
       "http_status": 200,
@@ -231,8 +231,8 @@
       "repo": "hebijunge/tvbox-config",
       "path": "vod.json",
       "status": "ok",
-      "last_attempt": "2027-01-01T09:38:25Z",
-      "last_success": "2027-01-01T09:38:25Z",
+      "last_attempt": "2027-01-01T21:16:13Z",
+      "last_success": "2027-01-01T21:16:13Z",
       "consecutive_failures": 0,
       "used_url": "https://raw.githubusercontent.com/hebijunge/tvbox-config/main/vod.json",
       "http_status": 200,
@@ -255,16 +255,16 @@
       "repo": "Lightconer/TVBox-Sources",
       "path": "output/live.txt",
       "status": "ok",
-      "last_attempt": "2027-01-01T09:38:25Z",
-      "last_success": "2027-01-01T09:38:25Z",
+      "last_attempt": "2027-01-01T21:16:13Z",
+      "last_success": "2027-01-01T21:16:13Z",
       "consecutive_failures": 0,
       "used_url": "https://raw.githubusercontent.com/Lightconer/TVBox-Sources/main/output/live.txt",
       "http_status": 200,
-      "bytes": 44366,
-      "sha256": "d9d3604ce95eedc9fa61aaf36826ef6e60c55d6ffd49e816c02bcc6ff2349e42",
+      "bytes": 49750,
+      "sha256": "3381eca869fa42a9ba3251f7770ebd8988f08024af695dec55773aa2fefe63f2",
       "counts": {
-        "lines": 590,
-        "channels": 576,
+        "lines": 655,
+        "channels": 641,
         "groups": 12
       },
       "from_cache": false,
@@ -280,16 +280,16 @@
       "repo": "Lightconer/TVBox-Sources",
       "path": "output/live.m3u",
       "status": "ok",
-      "last_attempt": "2027-01-01T09:38:25Z",
-      "last_success": "2027-01-01T09:38:25Z",
+      "last_attempt": "2027-01-01T21:16:13Z",
+      "last_success": "2027-01-01T21:16:13Z",
       "consecutive_failures": 0,
       "used_url": "https://raw.githubusercontent.com/Lightconer/TVBox-Sources/main/output/live.m3u",
       "http_status": 200,
-      "bytes": 115461,
-      "sha256": "5d84f26565f74d2cf1e224dbe48911d64801a26641742d649d2a22311bf7e840",
+      "bytes": 128561,
+      "sha256": "f5f8b6bf4c1dd9736ac130a49960000f7632ffcfced2c7b13e3154a2fa414c68",
       "counts": {
-        "lines": 1169,
-        "channels": 577,
+        "lines": 1299,
+        "channels": 642,
         "groups": 12
       },
       "from_cache": false,
@@ -303,8 +303,8 @@
       "repo": "hebijunge/tvbox-config",
       "path": "lives/live_all.txt",
       "status": "ok",
-      "last_attempt": "2027-01-01T09:38:25Z",
-      "last_success": "2027-01-01T09:38:26Z",
+      "last_attempt": "2027-01-01T21:16:13Z",
+      "last_success": "2027-01-01T21:16:13Z",
       "consecutive_failures": 0,
       "used_url": "https://raw.githubusercontent.com/hebijunge/tvbox-config/main/lives/live_all.txt",
       "http_status": 200,
@@ -333,8 +333,8 @@
       "repo": "Lightconer/TVBox-Sources",
       "path": "output/tvbox.json",
       "status": "ok",
-      "last_attempt": "2027-01-01T09:38:26Z",
-      "last_success": "2027-01-01T09:38:26Z",
+      "last_attempt": "2027-01-01T21:16:13Z",
+      "last_success": "2027-01-01T21:16:14Z",
       "consecutive_failures": 0,
       "used_url": "https://raw.githubusercontent.com/Lightconer/TVBox-Sources/main/output/tvbox.json",
       "http_status": 200,
